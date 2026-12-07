@@ -287,3 +287,15 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
   - [ ] Owner: choose option A-E (D-13)
   - [ ] Build cluster create + idle watchdog for the chosen option; show commands and $/h; provision only after "yes"
   - [ ] Connectivity test: write + read one Delta table on ADLS, then teardown compute
+
+### Paused (2026-12-07)
+- Owner asked whether the project can be done for free. Options were discussed in chat:
+  fully local ($0) or hybrid (local + one short Azure run). Not decided yet.
+- On hold until the owner's new laptop arrives (MacBook Air M5, expected Tuesday
+  2026-12-08 (unverified)). Its RAM, free disk and sustained performance decide
+  whether Rung 4 (1.07B rows) can run locally or the local path stops at Rung 3.
+- D-13..D-15 stay Proposed. If the owner picks a free path, a new entry will replace D-13.
+- **Next actions:**
+  - [ ] Owner: report laptop RAM, CPU cores, free disk, macOS version
+  - [ ] Owner: choose fully free (local) or hybrid (local + small Azure run)
+  - [ ] Set up local env on the Mac (Java 17/21 arm64, venv, `pytest`), re-run Rung 1 there
