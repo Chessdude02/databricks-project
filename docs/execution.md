@@ -225,5 +225,19 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
     index and re-verified (514 files, 3,385,396,923 rows; drift files byte-identical).
 - **Open items:** Azure feasibility (Phase 1); decisions D-05..D-11 need owner approval.
 - **Next actions:**
-  - [ ] Owner reviews Phase 0 and approves/rejects D-05..D-11
+  - [x] Owner reviews Phase 0 and approves/rejects D-05..D-11 (all approved 2026-12-05)
+  - [ ] Phase 1: check subscription, quotas, Spark options, prices; present options table
+
+### Step 0.3: Move to this repo (2026-12-07)
+- **Built:** nothing new. The 3 Phase 0 commits were moved from
+  `Chessdude02/nyc-tlc-medallion-pipeline` (branch deleted there, never merged) to this repo,
+  rebased onto its initial commit with history kept (D-12). README links the sister repo.
+- **Files:** `README.md`, `pyproject.toml` (project name), `docs/decisions.md` (D-05..D-11
+  marked Decided, D-12 added), `docs/execution.md`, `docs/callgraph/*` (regenerated).
+- **Commit:** "Phase 0 (part 3): move to databricks-project; record approvals" (see `git log`).
+- **Key numbers (real runs):** 15 tests pass in the new repo; call graph 11 files, 37 functions, 34 edges.
+- **Problems and fixes:** README conflict on rebase (both sides had changed the one-line
+  README); kept the Phase 0 README with this repo's name as the title.
+- **Open items:** the repo name says "databricks" but the compute platform is chosen in Phase 1.
+- **Next actions:**
   - [ ] Phase 1: check subscription, quotas, Spark options, prices; present options table

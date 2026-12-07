@@ -9,13 +9,14 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-02 | 2026-11-28 | Decided | Medallion architecture on Delta Lake with Spark SQL | D-01, D-06 |
 | D-03 | 2026-11-28 | Decided | Azure for Students ($100 credit, no card) as the cloud | D-04, D-05 |
 | D-04 | 2026-11-28 | Decided | $100 credit is a hard wall; plan for at most $60 | D-03, D-05 |
-| D-05 | 2026-11-28 | Proposed | Develop/test locally, then scale on cloud with a scale ladder | D-03, D-04 |
-| D-06 | 2026-11-28 | Proposed | Open-source Delta Lake + Spark, portable across Azure services | D-02, D-09 |
-| D-07 | 2026-11-28 | Proposed | Partition by `year_month`, not by day | D-02 |
-| D-08 | 2026-11-28 | Proposed | Structured Streaming with `trigger(availableNow=True)` for incremental runs | D-02 |
-| D-09 | 2026-11-28 | Proposed | Pin Spark 4.0.1 + Delta 4.0.0 for local development | D-06 |
-| D-10 | 2026-11-28 | Proposed | Scope = Yellow + FHVHV; nested scale ladder ending at 2026-09 (Rung 4 = 1.07B rows) | D-01, D-04, D-05 |
-| D-11 | 2026-11-28 | Proposed | File list from a browser-saved TLC page snapshot; polite, sequential curl downloads | D-01 |
+| D-05 | 2026-11-28 | Decided | Develop/test locally, then scale on cloud with a scale ladder | D-03, D-04 |
+| D-06 | 2026-11-28 | Decided | Open-source Delta Lake + Spark, portable across Azure services | D-02, D-09 |
+| D-07 | 2026-11-28 | Decided | Partition by `year_month`, not by day | D-02 |
+| D-08 | 2026-11-28 | Decided | Structured Streaming with `trigger(availableNow=True)` for incremental runs | D-02 |
+| D-09 | 2026-11-28 | Decided | Pin Spark 4.0.1 + Delta 4.0.0 for local development | D-06 |
+| D-10 | 2026-11-28 | Decided | Scope = Yellow + FHVHV; nested scale ladder ending at 2026-09 (Rung 4 = 1.07B rows) | D-01, D-04, D-05 |
+| D-11 | 2026-11-28 | Decided | File list from a browser-saved TLC page snapshot; polite, sequential curl downloads | D-01 |
+| D-12 | 2026-12-07 | Decided | This project lives in its own repo (`databricks-project`), separate from the Databricks ML repo | D-03 |
 
 ---
 
@@ -80,7 +81,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-03, D-05.
 
 ## D-05: Develop locally, then scale on cloud with a scale ladder
-- **Date / status:** 2026-11-28 / Proposed
+- **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
 - **Context:** Every cloud hour costs credit; debugging on the cloud wastes it.
 - **Options considered:**
   - Develop directly on the cloud cluster: rejected, burns credit on debugging.
@@ -94,7 +95,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-03, D-04.
 
 ## D-06: Open-source Delta Lake and Spark, portable across Azure services
-- **Date / status:** 2026-11-28 / Proposed
+- **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
 - **Context:** The Azure compute option is not chosen yet (Phase 1). Code must not lock into one service.
 - **Options considered:**
   - Databricks-only features (Auto Loader, Unity Catalog, Photon): rejected, may be unavailable on a student subscription and not reproducible locally.
@@ -108,7 +109,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-02, D-09.
 
 ## D-07: Partition by `year_month`, not by day
-- **Date / status:** 2026-11-28 / Proposed
+- **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
 - **Context:** Partitioning affects file counts and query speed. Partitioning by day across ~10 years gives ~3,650+ partitions per table, each split again into files: the small-files problem.
 - **Options considered:**
   - Partition by `pickup_date` (day): rejected for now, too many small files at this volume (to be measured in Phase 6).
@@ -122,7 +123,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-02.
 
 ## D-08: Structured Streaming with `trigger(availableNow=True)`
-- **Date / status:** 2026-11-28 / Proposed
+- **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
 - **Context:** Each run must process only new data.
 - **Options considered:**
   - Batch jobs with hand-written "last processed" bookkeeping: rejected, more custom code that is easy to get wrong.
@@ -136,7 +137,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-02.
 
 ## D-09: Pin Spark 4.0.1 + Delta 4.0.0 for local development
-- **Date / status:** 2026-11-28 / Proposed
+- **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
 - **Context:** Delta JARs must match the Spark version. The dev container runs Python 3.13 and Java 21.
 - **Options considered:**
   - Spark 3.5.x + Delta 3.x: not chosen for now. Many managed Spark services ran 3.x (unverified for what the student subscription offers). But Python 3.13 support on PySpark 3.5 is doubtful (unverified), so local dev would need an older Python.
@@ -150,7 +151,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-06.
 
 ## D-10: Scope = Yellow + FHVHV, nested scale ladder ending at 2026-09
-- **Date / status:** 2026-11-28 / Proposed
+- **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
 - **Context:** Phase 0 measured 3.39B rows across 4 datasets. The scale run needs a fixed, comparable set of data per rung, inside the budget (D-04).
 - **Options considered:**
   - All 4 datasets: not chosen. FHV has only 7 columns (no fare, distance or tip), so it cannot feed fare/tip gold tables; Green is 2% of rows but adds 21 schema variants.
@@ -165,7 +166,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-01, D-04, D-05.
 
 ## D-11: File list from a browser-saved TLC page; polite, sequential curl downloads
-- **Date / status:** 2026-11-28 / Proposed
+- **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
 - **Context:** nyc.gov returns 403 to scripted clients. The TLC file CDN answers Python `requests` full downloads with an empty `202` bot challenge, and started returning intermittent 403s after about 1,500 fast requests. Footer range requests with `requests` did work.
 - **Options considered:**
   - Pretend to be a browser (fake User-Agent): rejected. It deliberately gets around the site's bot blocking.
@@ -178,3 +179,17 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Actual measured effect:** 514 footers read with 0 failures in 15.6 s (8 parallel workers, before the throttling was seen). 6 sample files (766.8 MB) downloaded in 56 s, sizes matching the inventory exactly (2026-11-28; timings from the terminal, not results.csv).
 - **Evidence:** `scripts/tlc_inventory.py`, `scripts/download_sample.py`, `docs/data/tlc_inventory_failures.csv` (empty).
 - **Related decisions:** D-01.
+
+## D-12: This project lives in its own repo, separate from the Databricks ML project
+- **Date / status:** 2026-12-07 / Decided (owner chose this repo in chat 2026-12-07)
+- **Context:** Phase 0 was first committed to `Chessdude02/nyc-tlc-medallion-pipeline`. Other sessions then built a different project there (Databricks Free Edition, ML forecasting), and that repo's own D-10 (Decided 2026-11-28) says the Azure Spark/Delta project belongs in a separate repo with READMEs linking each other. The Phase 0 branch there was deleted and never merged.
+- **Options considered:**
+  - Keep building in `nyc-tlc-medallion-pipeline`: rejected, conflicts with that repo's D-10 and mixes two projects.
+  - Drop this project: not chosen by the owner.
+- **Decision:** Move the 3 Phase 0 commits (history kept, rebased) to `Chessdude02/databricks-project` and continue here. The README links to the other repo.
+- **Factors:** One clear story per repo; nothing from Phase 0 is lost.
+- **Trade-offs accepted:** The repo name says "databricks" although the compute platform is not chosen yet (Phase 1); a rename may be needed later. Decision IDs here are independent of the other repo's IDs (both have a D-10 meaning different things).
+- **Expected effect:** Each repo reads on its own.
+- **Actual measured effect:** 3 commits moved; 15 tests pass in the new repo (2026-12-07).
+- **Evidence:** git history of this repo; `docs/execution.md` step 0.3.
+- **Related decisions:** D-03.
