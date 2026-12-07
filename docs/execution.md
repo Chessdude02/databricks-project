@@ -18,6 +18,11 @@ All commands run from the repo root with the venv active.
 | Schema drift summary | `python scripts/schema_drift.py` | n/a | built, run 2026-11-28 |
 | Download Rung 1 sample (or named files) | `python scripts/download_sample.py` or `python scripts/download_sample.py yellow:2024-01` | not built yet | built, run 2026-11-28 |
 | Spark count check + drift probe on sample | `python scripts/phase0_sample_check.py [--skip-timing]` | n/a | built, run 2026-11-28 |
+| Capture Azure list prices | `python scripts/azure_prices.py --regions eastus eastus2 westus2 centralus` | n/a | built, run 2026-12-07 |
+| Azure feasibility check (read-only) | n/a | on the owner's computer after `az login`: `bash infra/phase1_check.sh eastus eastus2 westus2 centralus > phase1_check.txt` | built, not run yet |
+| Create storage (RG + ADLS Gen2 + containers) | n/a | `cp infra/config.env.example infra/config.env` (edit), then `bash infra/create_storage.sh` (dry run) / `--yes` | built, dry run only |
+| Teardown (delete everything, verify) | n/a | `bash infra/teardown.sh` | built, not run |
+| Cluster create / idle watchdog | not built yet (after the owner picks an option, D-13) | not built yet | - |
 | Full pipeline | not built yet (Phase 5: `src/orchestration/run_pipeline.py`) | not built yet | - |
 
 Without `--page-file`, `tlc_inventory.py` fetches the TLC page itself; that currently fails
@@ -42,8 +47,14 @@ scripts/
   schema_drift.py        # tlc_schemas.csv -> docs/data/schema_drift_{columns,periods}.csv
   download_sample.py     # curl download, size-checked, into RAW_ROOT/<dataset>/
   phase0_sample_check.py # Spark count = footer check, timed count, drift probe
+  azure_prices.py        # Azure Retail Prices API -> docs/data/azure_prices_<date>.csv
 sql/                  # empty, Spark SQL for gold (Phase 4) and benchmarks (Phase 6)
-infra/                # empty, Azure scripts + teardown (Phase 1)
+infra/
+  phase1_check.sh       # read-only: offer type, quotas, regions, providers, VM sizes
+  config.env.example    # RG, region, storage account name (copy to git-ignored config.env)
+  _common.sh            # loads config.env, refuses CHANGE_ME, run() echoes commands
+  create_storage.sh     # RG + ADLS Gen2 + containers; dry run unless --yes
+  teardown.sh           # delete RG after typed confirmation, then verify nothing left
 tests/                # pytest, local Spark
 benchmarks/results.csv  # append-only run log
 data/                 # git-ignored: raw/ parquet downloads, saved TLC page HTML
@@ -54,6 +65,7 @@ docs/
   data/               # Phase 0 evidence: page links, inventory, schemas, drift, probe
   00_environment.md   # local dev environment
   00_data_feasibility.md  # rows, sizes, drift, scope, storage estimate
+  01_environment.md   # Azure options, prices, cost plan, budget alert steps
 ```
 
 ## 3. End-to-end flow
@@ -80,7 +92,7 @@ described in `docs/00_data_feasibility.md`.
 
 - Auto-generated: [`docs/callgraph/callgraph.md`](callgraph/callgraph.md) (Mermaid) and
   `docs/callgraph/callgraph.dot` (raw pyan3 output). Scans `src/` and `scripts/`, not `tests/`.
-  Last run: 11 files, 37 functions, 34 edges.
+  Last run: 12 files, 40 functions, 36 edges.
 - Known limits (pyan3 is static analysis): it misses calls through variables/callbacks; it
   shows a nested function definition as an edge (`http_range_fetcher -> fetch`); and it
   wrongly shows `phase0_sample_check.main.count_all -> get_spark` (it confuses the `spark`
@@ -110,6 +122,7 @@ Main call chains (hand-written):
 | `timed_runs` | src/benchmarks/log_run.py | Runs a job N times, logs each, returns median | fn returning (rows_in, rows_out) | median seconds |
 | `inspect` | scripts/tlc_inventory.py | Size + footer + schema for one file | `TlcFile`, session | inventory row, schema rows |
 | `summarize` | scripts/schema_drift.py | Column/type first-last months; periods of identical schema | schema rows | (column rows, period rows) |
+| `query` / `filters` | scripts/azure_prices.py | Paged Retail Prices API query; OData filters for VMs, Databricks, HDInsight, Synapse, IPs, disks, ADLS | filter / region | price items |
 | `download` | scripts/download_sample.py | curl download to `.part`, require HTTP 200 and exact size, then rename | inventory row, raw root | local path |
 | `_cause` | scripts/phase0_sample_check.py | Pulls the real JVM error out of a Py4J exception | exception | short text |
 
@@ -145,6 +158,9 @@ Phase 0 data files (built):
 | Spark count != footer count | `MISMATCH` line, exit | `phase0_sample_check.py` stops | Re-download the file, compare sizes |
 | Reading drifted files together | `CANNOT_MERGE_SCHEMAS`, or silent column loss + `PARQUET_COLUMN_DATA_TYPE_MISMATCH` on first real read | Only probed and recorded in Phase 0 | Phase 2 bronze must read per file and cast |
 | Cloud run logged without prices | `ValueError` from `compute_cost` | Refuses to log a fake $0 | Set `VM_PRICE_PER_HOUR` / `DBU_PRICE_PER_HOUR`, or pass a Cost Management number |
+| Price API blocked or changed | HTTP error / 0 items for a group | `azure_prices.py` raises on HTTP error; empty groups print `0 items` | Check `prices.azure.com` is allowed; re-run |
+| Infra script run without config | "Missing infra/config.env" or "Set STORAGE_ACCOUNT" | Script exits before any Azure call | Copy and edit `infra/config.env.example` |
+| Teardown name typed wrong | "Name did not match. Nothing deleted." | Exits, deletes nothing | Re-run and type the resource group name |
 | Delta JARs not downloadable | Spark start fails with Ivy resolution error | Session not created | Allow Maven Central, or pre-install JARs |
 
 ## 9. Configuration reference
@@ -165,6 +181,11 @@ All read in `src/common/config.py` (`Config.from_env`).
 | `VM_PRICE_PER_HOUR` | `0.0` | Computed cost (cloud) |
 | `DBU_PRICE_PER_HOUR` | `0.0` | Computed cost (cloud, Databricks only) |
 | `RESULTS_CSV` | `benchmarks/results.csv` | Where `log_run` appends |
+
+Infra settings (file `infra/config.env`, git-ignored, read by `infra/_common.sh`): `RG`
+(default `rg-nyctlc-spark`), `LOCATION` (`eastus`), `STORAGE_ACCOUNT` (must be set),
+`CONTAINERS` (`raw bronze silver gold checkpoints`), `TAGS` (`project=nyctlc-spark ...`;
+`teardown.sh` checks this tag).
 
 Script constants (not env vars): `download_sample.py` `PAUSE_SECONDS=5`,
 `RETRY_WAIT_SECONDS=60`, `RUNG1_SAMPLE` (6 files); `tlc_inventory.py --workers` default 2.
@@ -240,4 +261,29 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
   README); kept the Phase 0 README with this repo's name as the title.
 - **Open items:** the repo name says "databricks" but the compute platform is chosen in Phase 1.
 - **Next actions:**
-  - [ ] Phase 1: check subscription, quotas, Spark options, prices; present options table
+  - [x] Phase 1: prices captured and options table presented (step 1.1)
+
+### Step 1.1: Azure options and prices (2026-12-07)
+- **Built:** `scripts/azure_prices.py`, `infra/phase1_check.sh`, `infra/create_storage.sh`,
+  `infra/teardown.sh`, `infra/_common.sh`, `infra/config.env.example`,
+  `docs/01_environment.md`, D-13..D-15 (Proposed).
+- **Files:** above, plus `docs/data/azure_prices_2026-12-07.csv`, `.gitignore`
+  (`infra/config.env`), `docs/decisions.md`, `docs/execution.md`, `docs/callgraph/*`.
+- **Commit:** "Phase 1 (part 1): price capture, feasibility check, storage + teardown scripts" (see `git log`).
+- **Key numbers (real runs):** 1,963 price rows for eastus/eastus2/westus2/centralus. Hourly
+  cost per option (eastus, computed from the file): D 1x D4as_v5 $0.184, 2x $0.367;
+  A Databricks driver + 1 worker $0.83-0.98 (DBUs per node unverified); B Synapse minimum
+  $1.66; C HDInsight 1 worker $0.90. Cloud spend: $0.
+- **Problems and fixes:**
+  - Owner added `prices.azure.com` to the Default environment allowlist.
+  - Some VM SKUs appear twice in the API; the higher one is "Cloud Services" (classic), not
+    Virtual Machines, and is ignored.
+  - Microsoft Learn: Spot VMs list no student offer; Databricks Standard tier retired (new
+    workspaces Premium since 2026-04-01).
+- **Open items:** owner runs `infra/phase1_check.sh`; owner picks an option; budget alerts.
+- **Next actions:**
+  - [ ] Owner: run `bash infra/phase1_check.sh eastus eastus2 westus2 centralus > phase1_check.txt`, paste output
+  - [ ] Owner: check credit balance; set budget alerts ($25/$50/$75)
+  - [ ] Owner: choose option A-E (D-13)
+  - [ ] Build cluster create + idle watchdog for the chosen option; show commands and $/h; provision only after "yes"
+  - [ ] Connectivity test: write + read one Delta table on ADLS, then teardown compute

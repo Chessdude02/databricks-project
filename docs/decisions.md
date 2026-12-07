@@ -17,6 +17,9 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-10 | 2026-11-28 | Decided | Scope = Yellow + FHVHV; nested scale ladder ending at 2026-09 (Rung 4 = 1.07B rows) | D-01, D-04, D-05 |
 | D-11 | 2026-11-28 | Decided | File list from a browser-saved TLC page snapshot; polite, sequential curl downloads | D-01 |
 | D-12 | 2026-12-07 | Decided | This project lives in its own repo (`databricks-project`), separate from the Databricks ML repo | D-03 |
+| D-13 | 2026-12-07 | Proposed | Compute: self-managed Spark + Delta on Azure VMs (DASv5), created per session and deleted after | D-03, D-04, D-06, D-12 |
+| D-14 | 2026-12-07 | Proposed | Region: eastus unless the quota check says otherwise; everything in one region and one resource group | D-13 |
+| D-15 | 2026-12-07 | Proposed | Cost accounting: `computed` from the captured list-price file per run; reconcile with the credit balance after each session | D-04, D-13 |
 
 ---
 
@@ -193,3 +196,48 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Actual measured effect:** 3 commits moved; 15 tests pass in the new repo (2026-12-07).
 - **Evidence:** git history of this repo; `docs/execution.md` step 0.3.
 - **Related decisions:** D-03.
+
+## D-13: Compute = self-managed Spark + Delta on Azure VMs, created per session
+- **Date / status:** 2026-12-07 / Proposed
+- **Context:** Phase 1 gate. Must fit an unknown student vCPU quota and a $40 stop line. Prices captured 2026-12-07 (`docs/data/azure_prices_2026-12-07.csv`, eastus list).
+- **Options considered:**
+  - A. Azure Databricks Premium jobs compute ($0.83-0.98/h for driver + 1 worker, DBUs per node unverified): not chosen, 2.3-2.7x the cost per core, may be blocked on student subscriptions (unverified), and the sister repo already covers Databricks.
+  - B. Synapse serverless Spark ($1.66/h minimum, 12 vCores): not chosen, most expensive and may exceed a student quota.
+  - C. HDInsight Spark ($0.90/h with 1 worker): not chosen, cannot pause, 2 head nodes do no Spark work.
+  - E. Local only: not chosen, cannot show cluster scale or real cloud cost.
+- **Decision:** Spark standalone + open-source Delta on DASv5 VMs (D4as_v5 / D8as_v5), $0.18-0.55/h for 4-12 vCPUs. VMs and disks are created per work session and deleted after; data lives in ADLS.
+- **Factors:** Lowest cost per vCPU-hour ($0.046); needs only VM quota; same code as local (D-06).
+- **Trade-offs accepted:** We build cluster setup, the 10-minute idle watchdog and auto-shutdown ourselves. No managed UI. Each session pays a few minutes of cluster start-up.
+- **Expected effect:** Phase 6 benchmarks fit in ~$19-25 total (estimate; hours are guesses until Rung 2).
+- **Actual measured effect:** not measured yet.
+- **Evidence:** `docs/01_environment.md` sections 2-4.
+- **Related decisions:** D-03, D-04, D-06, D-12.
+
+## D-14: Region eastus (pending quota check), one region, one resource group
+- **Date / status:** 2026-12-07 / Proposed
+- **Context:** Region sets price and quota. Student subscriptions may restrict regions (unverified until `infra/phase1_check.sh` runs).
+- **Options considered:**
+  - eastus2 / westus2: same DASv5 list prices as eastus (D4as_v5 $0.172/h, D8as_v5 $0.344/h, price file 2026-12-07); kept as equal fallbacks if eastus quota is too small.
+  - centralus: not chosen, about 13% dearer (D4as_v5 $0.194/h, D8as_v5 $0.389/h).
+  - Region closest to the owner: rejected unless cheaper; latency does not matter for batch jobs.
+- **Decision:** eastus if the check shows it allowed with enough DASv5 quota; otherwise the cheapest allowed region with quota. Storage and compute in the same region (no cross-region transfer cost). Everything in resource group `rg-nyctlc-spark` so teardown is one command.
+- **Factors:** Common region with full VM catalogue; one group makes cleanup verifiable.
+- **Trade-offs accepted:** Final region depends on the check output.
+- **Expected effect:** No cross-region charges; one-command teardown.
+- **Actual measured effect:** not measured yet.
+- **Evidence:** `infra/config.env.example`, `infra/teardown.sh`.
+- **Related decisions:** D-13.
+
+## D-15: Cost accounting from the captured price file; reconcile with the credit balance
+- **Date / status:** 2026-12-07 / Proposed
+- **Context:** Cost Management data lags by hours and student credit is shown on a separate page; benchmarks need a cost per run right away.
+- **Options considered:**
+  - Only Azure Cost Management numbers: not chosen as the only source, lags and is per day/resource, not per run.
+  - Prices typed by hand into config: rejected, no audit trail.
+- **Decision:** Each cloud run logs `cost_source=computed` = runtime hours x (sum of VM + IP + disk $/h for the cluster) from `docs/data/azure_prices_<date>.csv`, with the file name in the run notes. After each session the credit balance is read and logged as an `azure_cost_mgmt` row for the session total, so the two can be compared.
+- **Factors:** Traceable per-run cost now; real billed cost as the check.
+- **Trade-offs accepted:** Computed cost ignores storage transactions and start-up minutes outside timed jobs, so it will be lower than the bill; the gap is reported, not hidden.
+- **Expected effect:** Every cost figure has a source and a label.
+- **Actual measured effect:** not measured yet.
+- **Evidence:** `scripts/azure_prices.py`, `src/benchmarks/log_run.py`.
+- **Related decisions:** D-04, D-13.

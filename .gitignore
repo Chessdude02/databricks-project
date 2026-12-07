@@ -28,3 +28,6 @@ derby.log
 .DS_Store
 .idea/
 .vscode/
+
+# Local infra settings (not secret, but personal)
+infra/config.env
