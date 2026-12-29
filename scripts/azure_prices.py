@@ -26,9 +26,17 @@ OUT_DIR = Path(__file__).resolve().parents[1] / "docs" / "data"
 
 # Linux VM sizes that a Spark cluster on a small student quota could use.
 VM_SKUS = [
-    "Standard_D4s_v5", "Standard_D4as_v5", "Standard_E4s_v5", "Standard_E4as_v5",
-    "Standard_D8s_v5", "Standard_D8as_v5", "Standard_F4s_v2", "Standard_D4ds_v5",
-    "Standard_DS3_v2", "Standard_DS4_v2", "Standard_E8s_v5",
+    "Standard_D4s_v5",
+    "Standard_D4as_v5",
+    "Standard_E4s_v5",
+    "Standard_E4as_v5",
+    "Standard_D8s_v5",
+    "Standard_D8as_v5",
+    "Standard_F4s_v2",
+    "Standard_D4ds_v5",
+    "Standard_DS3_v2",
+    "Standard_DS4_v2",
+    "Standard_E8s_v5",
 ]
 
 
@@ -48,23 +56,44 @@ def filters(region: str) -> list[tuple[str, str]]:
     """(label, OData filter) pairs for one region."""
     vm_list = " or ".join(f"armSkuName eq '{s}'" for s in VM_SKUS)
     return [
-        ("vm", f"serviceName eq 'Virtual Machines' and armRegionName eq '{region}' "
-               f"and priceType eq 'Consumption' and ({vm_list})"),
-        ("databricks", f"serviceName eq 'Azure Databricks' and armRegionName eq '{region}' "
-                       f"and priceType eq 'Consumption'"),
-        ("hdinsight", f"serviceName eq 'HDInsight' and armRegionName eq '{region}' "
-                      f"and priceType eq 'Consumption'"),
-        ("synapse_spark", f"serviceName eq 'Azure Synapse Analytics' and armRegionName eq "
-                          f"'{region}' and priceType eq 'Consumption' "
-                          f"and contains(productName, 'Spark')"),
-        ("public_ip", f"serviceName eq 'Virtual Network' and armRegionName eq '{region}' "
-                      f"and priceType eq 'Consumption' and productName eq 'IP Addresses'"),
-        ("managed_disk", f"serviceName eq 'Storage' and armRegionName eq '{region}' "
-                         f"and priceType eq 'Consumption' "
-                         f"and productName eq 'Standard SSD Managed Disks'"),
-        ("storage_adls", f"serviceName eq 'Storage' and armRegionName eq '{region}' "
-                         f"and priceType eq 'Consumption' "
-                         f"and productName eq 'General Block Blob v2 Hierarchical Namespace'"),
+        (
+            "vm",
+            f"serviceName eq 'Virtual Machines' and armRegionName eq '{region}' "
+            f"and priceType eq 'Consumption' and ({vm_list})",
+        ),
+        (
+            "databricks",
+            f"serviceName eq 'Azure Databricks' and armRegionName eq '{region}' "
+            f"and priceType eq 'Consumption'",
+        ),
+        (
+            "hdinsight",
+            f"serviceName eq 'HDInsight' and armRegionName eq '{region}' "
+            f"and priceType eq 'Consumption'",
+        ),
+        (
+            "synapse_spark",
+            f"serviceName eq 'Azure Synapse Analytics' and armRegionName eq "
+            f"'{region}' and priceType eq 'Consumption' "
+            f"and contains(productName, 'Spark')",
+        ),
+        (
+            "public_ip",
+            f"serviceName eq 'Virtual Network' and armRegionName eq '{region}' "
+            f"and priceType eq 'Consumption' and productName eq 'IP Addresses'",
+        ),
+        (
+            "managed_disk",
+            f"serviceName eq 'Storage' and armRegionName eq '{region}' "
+            f"and priceType eq 'Consumption' "
+            f"and productName eq 'Standard SSD Managed Disks'",
+        ),
+        (
+            "storage_adls",
+            f"serviceName eq 'Storage' and armRegionName eq '{region}' "
+            f"and priceType eq 'Consumption' "
+            f"and productName eq 'General Block Blob v2 Hierarchical Namespace'",
+        ),
     ]
 
 
@@ -79,20 +108,22 @@ def main() -> None:
             items = query(flt)
             print(f"{region:10s} {label:14s} {len(items):4d} items")
             for i in items:
-                rows.append({
-                    "captured_on": date.today().isoformat(),
-                    "group": label,
-                    "region": region,
-                    "service": i.get("serviceName"),
-                    "product": i.get("productName"),
-                    "sku": i.get("skuName"),
-                    "arm_sku": i.get("armSkuName"),
-                    "meter": i.get("meterName"),
-                    "price_usd": i.get("retailPrice"),
-                    "unit": i.get("unitOfMeasure"),
-                    "effective_from": (i.get("effectiveStartDate") or "")[:10],
-                    "api_filter": flt,
-                })
+                rows.append(
+                    {
+                        "captured_on": date.today().isoformat(),
+                        "group": label,
+                        "region": region,
+                        "service": i.get("serviceName"),
+                        "product": i.get("productName"),
+                        "sku": i.get("skuName"),
+                        "arm_sku": i.get("armSkuName"),
+                        "meter": i.get("meterName"),
+                        "price_usd": i.get("retailPrice"),
+                        "unit": i.get("unitOfMeasure"),
+                        "effective_from": (i.get("effectiveStartDate") or "")[:10],
+                        "api_filter": flt,
+                    }
+                )
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f"azure_prices_{date.today().isoformat()}.csv"

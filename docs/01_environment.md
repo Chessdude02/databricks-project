@@ -114,7 +114,10 @@ verifies that nothing is left running.
 4. Check: `python -m pytest -q` (expect 15 passed; the first run downloads the Delta JARs).
 5. Re-run Rung 1 on the Mac: `python scripts/download_sample.py`, then
    `python scripts/phase0_sample_check.py`.
-6. For long runs keep the Mac awake: put `caffeinate -i` in front of the command.
+6. Open in VS Code: `code .` (if `code` is not found: in VS Code press Cmd+Shift+P, run
+   "Shell Command: Install 'code' command in PATH"). Click **Install** on the "recommended
+   extensions" pop-up (list in `.vscode/extensions.json`). Pick the `.venv` interpreter if asked.
+7. For long runs keep the Mac awake: put `caffeinate -i` in front of the command.
 
 These steps have not been run on the Mac yet (unverified).
 

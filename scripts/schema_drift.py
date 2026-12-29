@@ -39,20 +39,32 @@ def summarize(rows: list[dict]) -> tuple[list[dict], list[dict]]:
             for col, typ in by_month[ym]:
                 seen[(col, typ)].append(ym)
         for (col, typ), yms in sorted(seen.items()):
-            col_rows.append({
-                "dataset": ds, "column": col, "type": typ, "first": yms[0], "last": yms[-1],
-                "files_with_this": len(yms), "files_in_dataset": len(months),
-            })
+            col_rows.append(
+                {
+                    "dataset": ds,
+                    "column": col,
+                    "type": typ,
+                    "first": yms[0],
+                    "last": yms[-1],
+                    "files_with_this": len(yms),
+                    "files_in_dataset": len(months),
+                }
+            )
 
         # Periods of identical schema.
         start = prev = months[0]
         for ym in months[1:] + [None]:
             if ym is None or by_month[ym] != by_month[start]:
                 sig = by_month[start]
-                period_rows.append({
-                    "dataset": ds, "from": start, "to": prev, "num_columns": len(sig),
-                    "schema": "; ".join(f"{c}:{t}" for c, t in sig),
-                })
+                period_rows.append(
+                    {
+                        "dataset": ds,
+                        "from": start,
+                        "to": prev,
+                        "num_columns": len(sig),
+                        "schema": "; ".join(f"{c}:{t}" for c, t in sig),
+                    }
+                )
                 start = ym
             prev = ym
 

@@ -13,14 +13,18 @@ def _local_fetcher(data: bytes):
     def fetch(url, byte_range):
         start, end = byte_range.removeprefix("bytes=").split("-")
         calls.append(byte_range)
-        return data[int(start): int(end) + 1]
+        return data[int(start) : int(end) + 1]
 
     return fetch, calls
 
 
 def test_footer_gives_exact_rows_and_schema(tmp_path):
-    table = pa.table({"VendorID": pa.array(range(1000), pa.int32()),
-                      "fare_amount": pa.array([1.5] * 1000, pa.float64())})
+    table = pa.table(
+        {
+            "VendorID": pa.array(range(1000), pa.int32()),
+            "fare_amount": pa.array([1.5] * 1000, pa.float64()),
+        }
+    )
     path = tmp_path / "t.parquet"
     pq.write_table(table, path, row_group_size=300)
     data = path.read_bytes()
@@ -51,4 +55,7 @@ def test_parse_links_dedupes_and_sorts():
     """
     files = parse_parquet_links(html)
     assert [(f.dataset, f.year_month) for f in files] == [
-        ("fhvhv", "2019-02"), ("yellow", "2024-01"), ("yellow", "2024-02")]
+        ("fhvhv", "2019-02"),
+        ("yellow", "2024-01"),
+        ("yellow", "2024-02"),
+    ]

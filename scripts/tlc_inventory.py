@@ -77,7 +77,8 @@ def main() -> None:
         page.raise_for_status()
         html, source = page.text, TLC_PAGE_URL
     files = [
-        f for f in parse_parquet_links(html)
+        f
+        for f in parse_parquet_links(html)
         if f.dataset in args.datasets and f.year >= args.from_year
     ]
     print(f"{len(files)} files in scope from {source}")
@@ -91,15 +92,22 @@ def main() -> None:
                 rows.append(row)
                 schema_rows.extend(cols)
             except Exception as exc:  # recorded, never silently skipped
-                failures.append({"dataset": f.dataset, "year_month": f.year_month,
-                                 "url": f.url, "error": repr(exc)})
+                failures.append(
+                    {
+                        "dataset": f.dataset,
+                        "year_month": f.year_month,
+                        "url": f.url,
+                        "error": repr(exc),
+                    }
+                )
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     rows.sort(key=lambda r: (r["dataset"], r["year_month"]))
     _write(OUT_DIR / "tlc_inventory.csv", rows)
     _write(OUT_DIR / "tlc_schemas.csv", schema_rows)
-    _write(OUT_DIR / "tlc_inventory_failures.csv", failures,
-           ["dataset", "year_month", "url", "error"])
+    _write(
+        OUT_DIR / "tlc_inventory_failures.csv", failures, ["dataset", "year_month", "url", "error"]
+    )
     total = sum(r["num_rows"] for r in rows)
     print(f"ok={len(rows)} failed={len(failures)} total_rows={total:,}")
 

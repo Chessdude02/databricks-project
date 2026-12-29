@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "charliermarsh.ruff",
+    "ms-toolsai.jupyter",
+    "bierner.markdown-mermaid",
+    "mechatroner.rainbow-csv",
+    "anthropic.claude-code"
+  ]
+}

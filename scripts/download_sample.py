@@ -54,9 +54,20 @@ def download(entry: dict, raw_root: Path) -> Path:
     # and an empty body (observed 2026-11-28); curl gets the file. --fail turns
     # HTTP errors into a non-zero exit; the size check below catches anything else.
     result = subprocess.run(
-        ["curl", "--fail", "--silent", "--show-error", "--location",
-         "--output", str(tmp), "--write-out", "%{http_code}", entry["url"]],
-        capture_output=True, text=True,
+        [
+            "curl",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--output",
+            str(tmp),
+            "--write-out",
+            "%{http_code}",
+            entry["url"],
+        ],
+        capture_output=True,
+        text=True,
     )
     if result.returncode != 0 or result.stdout.strip() != "200":
         tmp.unlink(missing_ok=True)

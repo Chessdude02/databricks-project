@@ -33,9 +33,11 @@ def _cause(exc: Exception) -> str:
     lines = [ln.strip() for ln in str(exc).splitlines()]
     lines = [ln for ln in lines if ln and not ln.startswith("at ")]  # drop JVM stack frames
     for i, line in enumerate(lines):
-        if any(k in line for k in ("CANNOT_MERGE", "SparkException:", "AnalysisException:",
-                                   "Exception: [")):
-            return "\n      ".join(ln[:400] for ln in lines[i:i + 5])
+        if any(
+            k in line
+            for k in ("CANNOT_MERGE", "SparkException:", "AnalysisException:", "Exception: [")
+        ):
+            return "\n      ".join(ln[:400] for ln in lines[i : i + 5])
     return lines[0][:400]
 
 
@@ -71,8 +73,12 @@ def main() -> None:
         print("timing skipped (--skip-timing): nothing appended to results.csv")
     else:
         med = timed_runs(
-            count_all, phase="p0", job_or_query="count_raw_sample_per_file", repeats=3,
-            notes=f"{len(files)} raw parquet files, Rung 1 sample; sanity check", cfg=cfg,
+            count_all,
+            phase="p0",
+            job_or_query="count_raw_sample_per_file",
+            repeats=3,
+            notes=f"{len(files)} raw parquet files, Rung 1 sample; sanity check",
+            cfg=cfg,
         )
         print(f"median count time={med:.2f}s")
     print(f"sample rows={total_expected:,}")
@@ -95,7 +101,8 @@ def main() -> None:
             lines.append(f"    rows: {df.count():,}")
             # count() reads only metadata; force real decoding of drifted columns.
             agg = df.selectExpr(
-                "sum(VendorID) AS s_vendor", "sum(passenger_count) AS s_pax",
+                "sum(VendorID) AS s_vendor",
+                "sum(passenger_count) AS s_pax",
                 "sum(PULocationID) AS s_pu",
             ).collect()[0]
             lines.append(f"    decode drifted columns: OK {agg.asDict()}")

@@ -13,6 +13,7 @@ All commands run from the repo root with the venv active.
 | Set up local env (Mac steps: `docs/01_environment.md` section 7) | `python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt` | n/a | built |
 | Run tests | `python -m pytest -q` | n/a | built |
 | Lint | `ruff check src scripts tests` | n/a | built |
+| Format (VS Code does this on save) | `ruff format src scripts tests` | n/a | built |
 | Regenerate call graph | `python scripts/gen_callgraph.py` | n/a | built |
 | TLC inventory (footer row counts + schemas) | `python scripts/tlc_inventory.py --page-file docs/data/tlc_page_links_2026-11-28.txt --datasets yellow green fhv fhvhv --from-year 2015` | n/a | built, run 2026-11-28 |
 | Schema drift summary | `python scripts/schema_drift.py` | n/a | built, run 2026-11-28 |
@@ -55,6 +56,9 @@ infra/                # Azure scripts from Phase 1; not used under D-16 (local o
   _common.sh            # loads config.env, refuses CHANGE_ME, run() echoes commands
   create_storage.sh     # RG + ADLS Gen2 + containers; dry run unless --yes
   teardown.sh           # delete RG after typed confirmation, then verify nothing left
+.vscode/
+  extensions.json     # recommended VS Code extensions (VS Code offers to install them)
+  settings.json       # .venv interpreter, pytest, ruff format on save, 100-char ruler
 tests/                # pytest, local Spark
 benchmarks/results.csv  # append-only run log
 data/                 # git-ignored: raw/ parquet downloads, saved TLC page HTML
@@ -321,3 +325,19 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
   - [ ] Owner: run the Mac setup (`docs/01_environment.md` section 7), paste `pytest` and Rung 1 output
   - [x] Set S/M/L configs from the specs (D-17 dated line 2026-12-29)
   - [ ] Phase 2 (bronze)
+
+### Step 1.3: VS Code workspace set-up (2026-12-29)
+- **Built:** `.vscode/extensions.json` (Python, Pylance, Ruff, Jupyter, Markdown Mermaid,
+  Rainbow CSV, Claude Code) and `.vscode/settings.json` (interpreter `.venv/bin/python`,
+  pytest on, Ruff format and import sorting on save, ruler at 100). `.gitignore` now keeps
+  only these two `.vscode` files. All code run through `ruff format` once, so format-on-save
+  does not create unrelated diffs later (7 files reformatted, layout only).
+- **Files:** `.vscode/*`, `.gitignore`, 7 reformatted files under `src/`, `scripts/`, `tests/`,
+  `docs/execution.md`, `docs/01_environment.md`, `docs/callgraph/*`.
+- **Commit:** "Add VS Code workspace settings and extensions; ruff format all code" (see `git log`).
+- **Key numbers (real runs, this cloud container, not the Mac):** 15 tests pass after
+  formatting; `ruff check` clean; call graph 12 files, 40 functions, 36 edges.
+- **Open items:** extensions not yet installed on the Mac (unverified there).
+- **Next actions:**
+  - [ ] Owner: open the folder in VS Code, accept "Install recommended extensions"
+  - [ ] Owner: run the Mac setup (section 7 of `docs/01_environment.md`), paste `pytest` output

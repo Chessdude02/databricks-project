@@ -142,7 +142,13 @@ def timed_runs(
         if drop_first and i == 1:
             tag += "; cold run, dropped from median"
         log_run(
-            phase, job_or_query, elapsed, rows_in, rows_out, optimization_variant,
-            f"{tag}; {notes}".strip("; "), cfg,
+            phase,
+            job_or_query,
+            elapsed,
+            rows_in,
+            rows_out,
+            optimization_variant,
+            f"{tag}; {notes}".strip("; "),
+            cfg,
         )
     return median_runtime(runtimes, drop_first)
