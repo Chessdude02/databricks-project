@@ -1,9 +1,8 @@
 # Phase 1: Azure feasibility gate and environment
 
-**Status: waiting for the owner.** Two inputs are needed before anything is provisioned:
-1. Output of `bash infra/phase1_check.sh <regions>` run on the owner's computer (quotas,
-   allowed regions, offer type, which services this subscription may use).
-2. The owner's choice of compute option (table below).
+**Status (2026-12-29): owner chose the free local path (D-16, Proposed).** Sections 1-6
+below are the Azure study from 2026-12-07. It is kept as a record but is **not used** while
+D-16 stands. The local plan is in section 7.
 
 Nothing has been created in Azure. Cloud spend so far: **$0**.
 
@@ -90,6 +89,42 @@ verifies that nothing is left running.
 | `infra/create_storage.sh` | resource group + ADLS Gen2 (LRS, hot, HNS) + containers raw/bronze/silver/gold/checkpoints; dry run unless `--yes` | yes, only with `--yes` |
 | `infra/teardown.sh` | delete the resource group after typing its name; verify nothing left | yes (delete) |
 | cluster create / idle watchdog / connectivity test | **not built yet**: depends on your option choice | - |
+
+## 7. Free local path on the owner's Mac (D-16, D-17, D-18)
+
+### What changes
+- All compute runs on the owner's MacBook Air M5 with Spark `local[N]`. No Azure resource is created.
+- Every benchmark row is `cost_source=local_free`. There is no cloud cost to report.
+- The "3 cluster configs" benchmark becomes 3 local configs: S / M / L cores and memory (D-17).
+- Target size: Rung 3 (515,066,077 rows) required, Rung 4 (1,066,506,491 rows) if the Mac allows (D-18).
+- README must say plainly: single machine, no multi-node cluster, no cloud run.
+
+### What we still need from the owner
+- Mac specs: RAM, number of performance and efficiency cores, free disk, macOS version.
+- These set the S/M/L configs and whether Rung 4 is attempted.
+
+### Mac setup (run in Terminal, zsh)
+1. Install Homebrew if missing (see brew.sh), then Java 21 and Python 3.13:
+   `brew install openjdk@21 python@3.13 git`
+2. Point Spark at Java 21 (add the line to `~/.zshrc` to keep it):
+   `export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"`
+3. Clone and set up:
+   `git clone -b claude/serene-turing-a3vkaa https://github.com/Chessdude02/databricks-project.git`
+   `cd databricks-project && python3.13 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`
+4. Check: `python -m pytest -q` (expect 15 passed; the first run downloads the Delta JARs).
+5. Re-run Rung 1 on the Mac: `python scripts/download_sample.py`, then
+   `python scripts/phase0_sample_check.py`.
+6. For long runs keep the Mac awake: put `caffeinate -i` in front of the command.
+
+These steps have not been run on the Mac yet (unverified).
+
+### Risks of the local path
+| Risk | Effect | What we do |
+|---|---|---|
+| 16 GB RAM | Spark spills to disk at Rung 3-4; slower, may fail at Rung 4 | Measure at Rung 2; decide Rung 4 from that (D-18) |
+| Free disk | Raw (11.96 GB at Rung 3, 24.89 GB at Rung 4) plus bronze/silver/gold copies (not measured) | Measure Delta sizes at Rung 2 before going on |
+| Fanless, slows down when hot | Noisy run times | Noise rules in D-17; report spread, not only the median |
+| Two core types (P and E cores) | Speed-up per core is uneven | Report it in Phase 6, do not hide it |
 
 ## Interview bullets
 - **Decision:** Priced 4 Azure Spark options from the live Retail Prices API before spending anything; self-managed Spark on VMs was 2.3-2.7x cheaper per core than Azure Databricks.

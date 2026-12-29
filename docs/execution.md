@@ -10,7 +10,7 @@ All commands run from the repo root with the venv active.
 
 | What | Command (local) | Command (cloud) | Status |
 |------|-----------------|-----------------|--------|
-| Set up local env | `python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt` | n/a | built |
+| Set up local env (Mac steps: `docs/01_environment.md` section 7) | `python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt` | n/a | built |
 | Run tests | `python -m pytest -q` | n/a | built |
 | Lint | `ruff check src scripts tests` | n/a | built |
 | Regenerate call graph | `python scripts/gen_callgraph.py` | n/a | built |
@@ -19,10 +19,10 @@ All commands run from the repo root with the venv active.
 | Download Rung 1 sample (or named files) | `python scripts/download_sample.py` or `python scripts/download_sample.py yellow:2024-01` | not built yet | built, run 2026-11-28 |
 | Spark count check + drift probe on sample | `python scripts/phase0_sample_check.py [--skip-timing]` | n/a | built, run 2026-11-28 |
 | Capture Azure list prices | `python scripts/azure_prices.py --regions eastus eastus2 westus2 centralus` | n/a | built, run 2026-12-07 |
-| Azure feasibility check (read-only) | n/a | on the owner's computer after `az login`: `bash infra/phase1_check.sh eastus eastus2 westus2 centralus > phase1_check.txt` | built, not run yet |
-| Create storage (RG + ADLS Gen2 + containers) | n/a | `cp infra/config.env.example infra/config.env` (edit), then `bash infra/create_storage.sh` (dry run) / `--yes` | built, dry run only |
-| Teardown (delete everything, verify) | n/a | `bash infra/teardown.sh` | built, not run |
-| Cluster create / idle watchdog | not built yet (after the owner picks an option, D-13) | not built yet | - |
+| Azure feasibility check (read-only) | n/a | **not used under D-16.** On the owner's computer after `az login`: `bash infra/phase1_check.sh eastus eastus2 westus2 centralus > phase1_check.txt` | built, not run yet |
+| Create storage (RG + ADLS Gen2 + containers) | n/a | `cp infra/config.env.example infra/config.env` (edit), then `bash infra/create_storage.sh` (dry run) / `--yes` | built, dry run only; not used under D-16 |
+| Teardown (delete everything, verify) | n/a | `bash infra/teardown.sh` | built, not run; not used under D-16 |
+| Cluster create / idle watchdog | n/a | not built; not needed under D-16 (local only) | - |
 | Full pipeline | not built yet (Phase 5: `src/orchestration/run_pipeline.py`) | not built yet | - |
 
 Without `--page-file`, `tlc_inventory.py` fetches the TLC page itself; that currently fails
@@ -49,7 +49,7 @@ scripts/
   phase0_sample_check.py # Spark count = footer check, timed count, drift probe
   azure_prices.py        # Azure Retail Prices API -> docs/data/azure_prices_<date>.csv
 sql/                  # empty, Spark SQL for gold (Phase 4) and benchmarks (Phase 6)
-infra/
+infra/                # Azure scripts from Phase 1; not used under D-16 (local only)
   phase1_check.sh       # read-only: offer type, quotas, regions, providers, VM sizes
   config.env.example    # RG, region, storage account name (copy to git-ignored config.env)
   _common.sh            # loads config.env, refuses CHANGE_ME, run() echoes commands
@@ -299,3 +299,21 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
   - [ ] Owner: report laptop RAM, CPU cores, free disk, macOS version
   - [ ] Owner: choose fully free (local) or hybrid (local + small Azure run)
   - [ ] Set up local env on the Mac (Java 17/21 arm64, venv, `pytest`), re-run Rung 1 there
+
+### Step 1.2: Owner picks the free local path (2026-12-29)
+- **Built:** no code. Decision entries D-16 (Mac only, $0), D-17 (3 local Spark configs
+  instead of 3 clusters, plus noise rules), D-18 (Rung 3 required, Rung 4 if the Mac allows),
+  all Proposed. `docs/01_environment.md` section 7 (Mac setup and risks). Azure entry points
+  above marked "not used under D-16".
+- **Files:** `docs/decisions.md`, `docs/01_environment.md`, `docs/execution.md`, `README.md`.
+- **Commit:** "Phase 1 (part 2): record free local path; propose D-16..D-18" (see `git log`).
+- **Key numbers (real runs):** none. Cloud spend: $0.
+- **Problems and fixes:** this session moved to a new cloud container; the repo was cloned
+  again from GitHub. Nothing unpushed was lost (all work was pushed at `138f69a`).
+- **Open items:** D-16 changes Decided entries D-03 and D-05; they are marked only after the
+  owner approves. Mac specs still unknown.
+- **Next actions:**
+  - [ ] Owner: approve or reject D-16, D-17, D-18
+  - [ ] Owner: report Mac RAM, P/E cores, free disk, macOS version
+  - [ ] Owner: run the Mac setup (`docs/01_environment.md` section 7), paste `pytest` and Rung 1 output
+  - [ ] Set S/M/L configs from the specs; then Phase 2 (bronze)

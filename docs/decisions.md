@@ -20,6 +20,9 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-13 | 2026-12-07 | Proposed | Compute: self-managed Spark + Delta on Azure VMs (DASv5), created per session and deleted after | D-03, D-04, D-06, D-12 |
 | D-14 | 2026-12-07 | Proposed | Region: eastus unless the quota check says otherwise; everything in one region and one resource group | D-13 |
 | D-15 | 2026-12-07 | Proposed | Cost accounting: `computed` from the captured list-price file per run; reconcile with the credit balance after each session | D-04, D-13 |
+| D-16 | 2026-12-29 | Proposed | Compute: owner's MacBook Air M5 only, $0 cloud spend. Would replace D-13, D-14, D-15 and the cloud parts of D-03 and D-05 | D-03, D-04, D-05, D-13, D-14, D-15 |
+| D-17 | 2026-12-29 | Proposed | "3 cluster configs" benchmark becomes 3 local Spark configs on one machine; README says plainly there is no multi-node cluster | D-16, D-18 |
+| D-18 | 2026-12-29 | Proposed | Local scale target: Rung 3 (515M rows) required; Rung 4 (1.07B rows) only if the Mac's RAM and free disk allow; ask before each rung | D-10, D-16 |
 
 ---
 
@@ -241,3 +244,55 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Actual measured effect:** not measured yet.
 - **Evidence:** `scripts/azure_prices.py`, `src/benchmarks/log_run.py`.
 - **Related decisions:** D-04, D-13.
+
+## D-16: Compute = owner's MacBook Air M5 only, no cloud spend
+- **Date / status:** 2026-12-29 / Proposed
+- **Context:** The owner chose "fully free, local" in chat on 2026-12-29. D-13..D-15 were never approved. D-03 (Azure) and D-05 (scale on cloud) are `Decided`, so this entry changes Decided decisions and needs the owner's explicit approval before those are marked superseded.
+- **Options considered:**
+  - D-13 self-managed Spark on Azure VMs: not chosen, the owner does not want to use the credit; it would also need cluster scripts and a watchdog we have not built.
+  - Hybrid (local + one short Azure run for ~$2-5, estimate): not chosen by the owner; it is the only way to show a real multi-node run, and stays open as a later add-on.
+  - This cloud container: not chosen, limited disk; fits Rung 3 at most and the owner cannot rerun it.
+  - Databricks Free Edition: not chosen, no control over cluster size, and the sister repo already uses it (D-12).
+- **Decision:** All runs on the owner's Mac with Spark `local[N]` and open-source Delta (D-06, D-09). Every benchmark row uses `cost_source=local_free`. No Azure resource is created. The `infra/` scripts and the price file stay in the repo as Phase 1 work, marked "not used".
+- **Factors:** $0; same code path as already tested; full control over cores and memory.
+- **Trade-offs accepted:**
+  - No multi-node cluster, no network shuffle, no cloud storage. Claims about "cluster scale" and "cloud cost" are dropped, not faked (README must say so).
+  - A fanless laptop slows down when hot, so run times are noisier than on a server (D-17 handles this).
+  - Run length is limited by the owner keeping the laptop on.
+- **Expected effect:** Cloud spend stays at $0. Benchmarks show single-machine parallel scaling and Delta optimisation effects.
+- **Actual measured effect:** not measured yet.
+- **Evidence:** owner's message in chat 2026-12-29 ("Fully free local").
+- **Related decisions:** D-03, D-04, D-05, D-13, D-14, D-15. If approved: D-13, D-14, D-15 become `Superseded by D-16`; D-03 and D-05 get a dated line "cloud part superseded by D-16".
+
+## D-17: Benchmark 3 local Spark configs instead of 3 clusters
+- **Date / status:** 2026-12-29 / Proposed
+- **Context:** The brief asks for 3 cluster configs. With D-16 there is one machine.
+- **Options considered:**
+  - Drop the config comparison: not chosen, loses the "how does it scale with cores" result, which is still real on one machine.
+  - Fake a cluster with Spark standalone master + workers on the same laptop: not chosen, same cores and memory, adds process overhead, and would look like a cluster when it is not.
+- **Decision:** Three configs, all on the Mac, same data and query:
+  - S: `local[2]`, small driver memory
+  - M: `local[N/2]`, medium driver memory
+  - L: `local[N]` (all cores), largest driver memory the Mac allows
+  - Exact cores and memory set once the owner reports the Mac's specs. Each config: at least 3 runs, median reported, spread reported too.
+- **Factors:** Honest; shows parallel scaling and memory pressure (spill) on real data.
+- **Trade-offs accepted:** Says nothing about network shuffle or adding machines. The M5 has two core types (performance and efficiency), so "2x cores" is not "2x compute"; we report this, not hide it.
+- **Expected effect:** A clear speed-up curve from S to L, flattening as cores or memory run out (expectation, not a result).
+- **Actual measured effect:** not measured yet.
+- **Evidence:** not measured yet (Phase 6, `benchmarks/results.csv`).
+- **Benchmark noise rules (part of this decision):** laptop on power, other apps closed, the same power mode for every run, 2 minutes pause between runs, first run dropped if it is a cold-cache outlier (and said so). If the spread between runs is above ~15%, the result is marked "noisy".
+- **Related decisions:** D-16, D-18.
+
+## D-18: Local scale target: Rung 3 required, Rung 4 if the Mac allows
+- **Date / status:** 2026-12-29 / Proposed
+- **Context:** D-10 set the ladder up to Rung 4 (1,066,506,491 rows, 24.89 GB of raw parquet). The brief wants 500M+ rows, ideally 1B+. A laptop's RAM and disk now set the ceiling.
+- **Options considered:**
+  - Rung 4 required: not chosen yet, may not fit a 16 GB Mac or its free disk; decided after the specs are known.
+  - Stop at Rung 2 (98.8M rows): not chosen, below the brief's 500M floor.
+- **Decision:** Rung 1 (re-run on the Mac) -> Rung 2 -> Rung 3 (515,066,077 rows, 11.96 GB raw) is the required target. Rung 4 only if the Mac has enough RAM and free disk; the owner is asked before each rung.
+- **Factors:** Rung 3 already meets the 500M floor from real data; Spark can spill to disk, so RAM limits speed more than whether it runs (unverified until a run).
+- **Trade-offs accepted:** If we stop at Rung 3, the README says "515M rows", not "1B+".
+- **Expected effect:** Disk need for bronze + silver + gold Delta copies is not measured; it is measured at Rung 2 and used to decide on Rung 4.
+- **Actual measured effect:** not measured yet.
+- **Evidence:** `docs/00_data_feasibility.md` (rung sizes from footers).
+- **Related decisions:** D-10, D-16.
