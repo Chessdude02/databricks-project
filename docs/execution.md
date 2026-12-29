@@ -17,8 +17,8 @@ All commands run from the repo root with the venv active.
 | Regenerate call graph | `python scripts/gen_callgraph.py` | n/a | built |
 | TLC inventory (footer row counts + schemas) | `python scripts/tlc_inventory.py --page-file docs/data/tlc_page_links_2026-11-28.txt --datasets yellow green fhv fhvhv --from-year 2015` | n/a | built, run 2026-11-28 |
 | Schema drift summary | `python scripts/schema_drift.py` | n/a | built, run 2026-11-28 |
-| Download Rung 1 sample (or named files) | `python scripts/download_sample.py` or `python scripts/download_sample.py yellow:2024-01` | not built yet | built, run 2026-11-28 |
-| Spark count check + drift probe on sample | `python scripts/phase0_sample_check.py [--skip-timing]` | n/a | built, run 2026-11-28 |
+| Download Rung 1 sample (or named files) | `python scripts/download_sample.py` or `python scripts/download_sample.py yellow:2024-01` | not built yet | built, run 2026-11-28; on the Mac 2026-12-29 |
+| Spark count check + drift probe on sample | `python scripts/phase0_sample_check.py [--skip-timing]` | n/a | built, run 2026-11-28; on the Mac 2026-12-29 |
 | Capture Azure list prices | `python scripts/azure_prices.py --regions eastus eastus2 westus2 centralus` | n/a | built, run 2026-12-07 |
 | Azure feasibility check (read-only) | n/a | **not used under D-16.** On the owner's computer after `az login`: `bash infra/phase1_check.sh eastus eastus2 westus2 centralus > phase1_check.txt` | built, not run yet |
 | Create storage (RG + ADLS Gen2 + containers) | n/a | `cp infra/config.env.example infra/config.env` (edit), then `bash infra/create_storage.sh` (dry run) / `--yes` | built, dry run only; not used under D-16 |
@@ -354,5 +354,37 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
   - [x] Owner: open in VS Code, install recommended extensions (2026-12-29 check script:
         Java 21.0.13.1, Python 3.13.18 in `.venv`, pyspark 4.0.1, pyarrow 26.0.1, branch in
         sync, 15 passed, all 7 extensions present; owner-reported)
-  - [ ] Owner: re-run Rung 1 on the Mac (`download_sample.py`, `phase0_sample_check.py`), paste output
+  - [x] Re-run Rung 1 on the Mac (`download_sample.py`, `phase0_sample_check.py`) (step 1.5)
+  - [ ] Owner: go / no-go for Phase 2 (bronze) (carried to step 1.5)
+
+### Step 1.5: Rung 1 re-run on the Mac (2026-12-29)
+- **Built:** no code. Ran `python scripts/download_sample.py`, then
+  `NODE_TYPE=mac-air-m5-24gb-on-battery python scripts/phase0_sample_check.py`.
+- **Files:** `benchmarks/results.csv` (3 rows, written by `log_run`), `docs/execution.md`,
+  `docs/decisions.md` (dated line in D-18), `docs/01_environment.md`, `README.md`.
+- **Commit:** "Phase 1 (part 3): Rung 1 re-run on the Mac" (see `git log`).
+- **Key numbers (real runs, owner's Mac):**
+  - Download: 6 files, 766,736,688 bytes, all sizes match the inventory, no retries, 47.5 s
+    (includes 25 s of planned pauses).
+  - Spark count = footer count for all 6 files; 38,271,350 rows in total.
+  - Count time: 0.355 / 0.351 / 0.333 s, median 0.351 s (run_ids `38a01131f145`,
+    `c6882770681b`, `6a04f15d4e17`). `local[*]` = 10 threads, default driver memory.
+  - 15 tests pass; `ruff check` and `ruff format --check` clean; call graph unchanged
+    (12 files, 40 functions, 36 edges).
+  - Mac specs read from the system: Apple M5, 4 P + 6 E cores, 24 GB RAM, 839 GiB free disk,
+    macOS 27.3.1 (D-17 has the owner-reported 26.6).
+- **Limits of the timing:** it is a sanity check, not a benchmark. `count()` reads only parquet
+  footers, and the Mac was on battery, so it does not meet the D-17 noise rules. Do not compare
+  it with the 2026-11-28 rows (different machine) or use it in the README.
+- **Problems and fixes:**
+  - The local branch was 1 commit behind GitHub (`dfcab77`, docs only); fast-forwarded first.
+  - Spark prints `ERROR Executor` lines during the drift probe. Expected: the probe triggers the
+    type mismatch on purpose. Exit code 0.
+  - Drift probe result is the same as on 2026-11-28: `CANNOT_MERGE_SCHEMAS` with mergeSchema,
+    `PARQUET_COLUMN_DATA_TYPE_MISMATCH` without it. This time Spark named yellow 2023-02 as the
+    failing file, not 2026-06 (tasks run in parallel; several fail).
+  - `phase0_drift_probe.txt` and `callgraph.dot` contain absolute paths, so re-running on
+    another machine changes them. The committed versions were kept.
+- **Open items:** put the Mac on power before any D-17 benchmark.
+- **Next actions:**
   - [ ] Owner: go / no-go for Phase 2 (bronze)

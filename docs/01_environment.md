@@ -119,7 +119,7 @@ verifies that nothing is left running.
    extensions" pop-up (list in `.vscode/extensions.json`). Pick the `.venv` interpreter if asked.
 7. For long runs keep the Mac awake: put `caffeinate -i` in front of the command.
 
-Steps 1-4 ran on the owner's Mac on 2026-12-29: 15 tests passed (owner-reported). Clone into a folder path with no spaces (we use `~/projects`).
+Steps 1-4 ran on the owner's Mac on 2026-12-29: 15 tests passed (owner-reported). Step 5 ran there the same day: all 6 row counts match (execution log step 1.5). Clone into a folder path with no spaces (we use `~/projects`).
 
 ### Risks of the local path
 | Risk | Effect | What we do |

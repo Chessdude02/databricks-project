@@ -302,3 +302,4 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Evidence:** `docs/00_data_feasibility.md` (rung sizes from footers).
 - **Related decisions:** D-10, D-16.
   - 2026-12-29: with 24 GB RAM and 1 TB disk (owner-reported, unverified), Rung 4 is planned, not optional. Still ask before each rung; drop back to Rung 3 if Rung 2 shows heavy spill or the Delta copies are far larger than expected.
+  - 2026-12-29: Rung 1 re-run on the Mac: 6 files, 38,271,350 rows, Spark count = footer count for every file (results.csv run_ids `38a01131f145`, `c6882770681b`, `6a04f15d4e17`; execution log step 1.5). Read from the system: 24 GB RAM, 839 GiB free disk. Delta copy sizes still not measured.
