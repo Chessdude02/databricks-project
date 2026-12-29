@@ -33,6 +33,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-26 | 2026-12-29 | Decided | Gold: money nets all rows; trips, miles and time skip negative-fare rows | D-22, D-23 |
 | D-27 | 2026-12-29 | Decided | Gold: leave out trips outside the file's month; label fares and tips plainly; add TLC zone names | D-01, D-22 |
 | D-28 | 2026-12-29 | Decided | Gold recalculates changed months in batch (exception to D-08) | D-08, D-24 |
+| D-29 | 2026-12-29 | Proposed | Pipeline runs as one plain Python command, no orchestration tool | D-16, D-20, D-24, D-28 |
 
 ---
 
@@ -461,3 +462,17 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Actual measured effect:** 2026-12-29 (1 run each, on battery, not D-17 benchmarks): all 13 months 27.912 s; one reloaded month 12.321 s; nothing new 6.116 s.
 - **Evidence:** `tests/test_gold.py`; results.csv run_ids `7d12b9656a93`, `618b549016ea`, `8611ec528efd`.
 - **Related decisions:** D-08, D-24.
+
+## D-29: One plain Python command runs the pipeline
+- **Date / status:** 2026-12-29 / Proposed (built; needs owner approval)
+- **Context:** Three layers have to run in order on one laptop, about once a month when TLC publishes files.
+- **Options considered:**
+  - Airflow or Dagster: not chosen, a service to install and keep running for three steps in a row.
+  - A shell script calling the three commands: not chosen, starts Spark three times and is harder to test.
+- **Decision:** `src/orchestration/run_pipeline.py` calls the three layers in one Spark session and stops at the first failure. Downloading stays a separate command (D-11). The three single-layer commands stay available.
+- **Factors:** Simple, tested, and each layer is already safe to re-run.
+- **Trade-offs accepted:** No schedule, automatic retry or alerts. Nothing stops two runs from being started at the same time.
+- **Expected effect:** An update costs time for the new months plus a fixed check, not for all data.
+- **Actual measured effect:** not measured yet.
+- **Evidence:** `tests/test_pipeline.py`; `scripts/bench_incremental.py` (not run on real data yet).
+- **Related decisions:** D-16, D-20, D-24, D-28.

@@ -21,3 +21,7 @@ eb093a03975f,2026-12-29T20:00:32+00:00,p4,gold_build,136364498,2330941,local,mac
 af4896de9ebe,2026-12-29T20:01:53+00:00,p2,bronze_ingest,3399866,3399866,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,8.678,0.0,local_free,1 files; yellow; driver 4g; throwaway copy of the lake; yellow 2026-02 reloaded
 bbb94493fd18,2026-12-29T20:02:14+00:00,p3,silver_build,3399866,3399827,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,18.725,0.0,local_free,1 months rebuilt; driver 4g; throwaway copy of the lake; yellow 2026-02 reloaded
 618b549016ea,2026-12-29T20:02:29+00:00,p4,gold_build,3399811,152240,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,12.321,0.0,local_free,3 tables; 1 months updated; driver 4g; throwaway copy of the lake; yellow 2026-02 reloaded
+462e1d3b7cf0,2026-12-29T20:10:59+00:00,p5,pipeline_bronze,0,0,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,3.014,0.0,local_free,driver 4g; Rungs 1+2 already loaded; nothing new; single run
+339505f1bf19,2026-12-29T20:11:06+00:00,p5,pipeline_silver,0,0,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,6.161,0.0,local_free,driver 4g; Rungs 1+2 already loaded; nothing new; single run
+f32d515a4472,2026-12-29T20:11:08+00:00,p5,pipeline_gold,0,0,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,2.672,0.0,local_free,driver 4g; Rungs 1+2 already loaded; nothing new; single run
+ef13149b6f2b,2026-12-29T20:11:08+00:00,p5,pipeline_total,0,0,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,11.846,0.0,local_free,driver 4g; Rungs 1+2 already loaded; nothing new; single run

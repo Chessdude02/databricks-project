@@ -31,7 +31,8 @@ All commands run from the repo root with the venv active.
 | Compare gold with silver: totals, keys, zone names | `python scripts/verify_gold.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare silver with bronze, column by column | `python scripts/verify_silver.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
-| Full pipeline | not built yet (Phase 5: `src/orchestration/run_pipeline.py`) | not built yet | - |
+| Full pipeline (bronze, silver, gold) | `python -m src.orchestration.run_pipeline [--notes "..."]` | n/a | built, run 2026-12-29 (nothing new to load) |
+| Benchmark: full build vs one new month | `caffeinate -i python scripts/bench_incremental.py` (Mac on power) | n/a | built, **not run on real data yet** |
 
 Without `--page-file`, `tlc_inventory.py` fetches the TLC page itself; that currently fails
 with HTTP 403 from nyc.gov (see Failure paths and D-11).
@@ -56,7 +57,8 @@ src/
     build.py          # stream new months, rebuild reloaded ones, check counts
   gold/
     build.py          # three summary tables; recalculates changed months, checks coverage
-  orchestration/      # empty, filled in Phase 5
+  orchestration/
+    run_pipeline.py   # bronze -> silver -> gold in one Spark session
 scripts/
   gen_callgraph.py       # pyan3 -> docs/callgraph/callgraph.{dot,md}
   tlc_inventory.py       # footers of every file in scope -> docs/data/tlc_inventory*.csv, tlc_schemas.csv
@@ -67,6 +69,7 @@ scripts/
   profile_bronze.py      # data problems per month -> docs/data/bronze_profile.csv
   verify_silver.py       # bronze vs silver checksums per month and column
   verify_gold.py         # silver vs gold totals, unique keys, zone names
+  bench_incremental.py   # Rung 2: full build vs adding the newest month
   azure_prices.py        # Azure Retail Prices API -> docs/data/azure_prices_<date>.csv
 sql/                  # empty, Spark SQL for benchmarks (Phase 6); gold's SQL is in src/gold/build.py
 infra/                # Azure scripts from Phase 1; not used under D-16 (local only)
@@ -93,11 +96,12 @@ docs/
   02_bronze.md        # bronze: what it does, results, notes for silver
   03_silver.md        # silver: what it does, bronze profile, results, notes for gold
   04_gold.md          # gold: tables, how to read them, results
+  05_pipeline.md      # one-command pipeline, incremental vs full benchmark
 ```
 
 ## 3. End-to-end flow
 
-Phase 0 tooling, bronze, silver and gold exist. One command for the whole pipeline is not built yet.
+`run_pipeline.py` runs the bronze, silver and gold steps below in order.
 
 ```mermaid
 flowchart LR
@@ -128,7 +132,11 @@ flowchart LR
 
 ## 4. Single-run walkthrough
 
-Bronze, then silver, then gold; three separate commands for now. `python -m src.bronze.ingest`:
+`python -m src.orchestration.run_pipeline` runs the three layers below in one Spark session
+(yellow and fhvhv). It writes one `results.csv` row per layer plus a total, instead of the row each
+single command writes, and stops at the first layer that fails. Each layer also has its own command.
+
+`python -m src.bronze.ingest`:
 
 1. List `RAW_ROOT/<dataset>/*.parquet`; the month comes from the file name.
 2. Read the manifest; keep files that are new or whose size changed (`--force` keeps all).
@@ -165,7 +173,7 @@ The Phase 0 data run is described in `docs/00_data_feasibility.md`.
 
 - Auto-generated: [`docs/callgraph/callgraph.md`](callgraph/callgraph.md) (Mermaid) and
   `docs/callgraph/callgraph.dot` (raw pyan3 output). Scans `src/` and `scripts/`, not `tests/`.
-  Last run: 21 files, 74 functions, 111 edges.
+  Last run: 23 files, 81 functions, 124 edges.
 - Known limits (pyan3 is static analysis): it misses calls through variables/callbacks; it
   shows a nested function definition as an edge (`http_range_fetcher -> fetch`); and it
   wrongly shows `phase0_sample_check.main.count_all -> get_spark` (it confuses the `spark`
@@ -179,6 +187,8 @@ Main call chains (hand-written):
 - `ingest.main` -> `get_spark` -> `run_bronze` -> `list_raw_files` + `loaded_sizes` -> per file `ingest_file` -> `schema_signature` + `plan_columns` -> `check_whole_numbers` -> Delta write -> count check -> manifest; then `log_run`.
 - `silver.build.main` -> `get_spark` -> `run_silver` -> per dataset `build_dataset` -> `month_state` / `silver_state` -> `stream_new_months` -> `write_batch` -> `split(to_silver(...))` -> Delta append; then `rebuild_month` for reloaded months; count check; then `log_run`.
 - `gold.build.main` -> `get_spark` -> `run_gold` -> `month_state` (silver) -> per table `build_table` -> `gold_state` -> `aggregate` -> `gold_input` + `add_zone_names` -> Delta write -> coverage check; then `log_run`.
+- `run_pipeline.main` -> `get_spark` -> `run_pipeline` -> `run_bronze`, `run_silver`, `run_gold` -> `log_run` per layer and for the total.
+- `bench_incremental.main` -> `on_battery` -> `link_raw` -> `run_once` (new process per run) -> `summarize`.
 - `verify_gold.main` -> plain SQL totals on silver vs each gold table; exit code 1 on any problem.
 - `verify_silver.main` -> per dataset `checksums` (bronze, silver + rejected); exit code 1 on any difference.
 - `verify_bronze.main` -> `list_raw_files` -> per file and column `column_stats` (raw, bronze) -> `same`; exit code 1 on any difference.
@@ -213,6 +223,8 @@ Main call chains (hand-written):
 | `rebuild_month` | src/silver/build.py | Replaces one dataset + month in both silver tables | Spark, `LakePaths`, dataset, month | - |
 | `build_dataset` | src/silver/build.py | Stream, rebuild, count check | Spark, `LakePaths`, dataset | (rows in, trips, months rebuilt) |
 | `aggregate` | src/gold/build.py | One gold table's rows: keys, zone names, measures | Spark, silver trips, table name | DataFrame |
+| `run_pipeline` | src/orchestration/run_pipeline.py | Runs the three layers in order, logs each | Spark, `Config`, notes | layer -> (rows in, rows out) |
+| `summarize` | scripts/bench_incremental.py | Runtimes of one benchmark, read back from results.csv | rows, benchmark ID | (variant, job) -> seconds |
 | `build_table` | src/gold/build.py | Recalculates out-of-date months of one table and dataset, checks coverage | Spark, `LakePaths`, table, dataset, silver months, force | months updated |
 | `checksums` | scripts/verify_silver.py | Row count and sum of value hashes per month and column | DataFrame, columns | dict |
 | `column_stats` / `same` | scripts/verify_bronze.py | Counts, min, max, sum (text: count per value); compares with 1e-9 relative tolerance for floats | pyarrow column | tuple / bool |
@@ -269,6 +281,9 @@ Phase 0 data files (built):
 | A loaded month is reloaded (changed file or `--force`) | partition rewritten in Delta | Only that month is replaced | Nothing to do: the next silver run rebuilds that month (D-24, tested on tiny files) |
 | Silver job dies between its two tables | one table has the batch, the other not | Next run retries the batch; Delta skips the part already written (tested) | Re-run |
 | Silver rows lost or doubled | `RuntimeError: ... bronze X rows, silver Y trips + Z rejected` | Stops, no results.csv row | Find the cause; then delete `lake/silver` **and** `lake/checkpoints/silver_*` together and re-run |
+| A layer fails inside `run_pipeline` | exit code 1, error of that layer | Later layers do not run; finished layers keep their results | Fix the cause, run the same command again |
+| Two pipeline runs at the same time | not tested | Nothing prevents it | Start only one |
+| Benchmark started or continued on battery | "On battery" / "was unplugged" message | Stops; rows already logged stay in results.csv | Plug in, start again (new benchmark ID) |
 | Gold rows lost or doubled | `RuntimeError: ... covers X rows, silver has Y` | Stops, no results.csv row | `python -m src.gold.build --force` |
 | Silver or gold code changed, data not reloaded | gold looks up to date but is not | Not noticed | `python -m src.gold.build --force` |
 | Only the silver checkpoint is deleted | same `RuntimeError` or skipped batches (not tested) | - | Delete tables and checkpoints together, never one alone |
@@ -627,4 +642,22 @@ New gold table:
   commands. Silver spill (Phase 6). Zone file link not checked on the TLC page.
 - **Next actions:**
   - [ ] Owner: plug the Mac in for the timed Rung 2 runs (bronze, silver, gold)
-  - [ ] Owner: go / no-go for Phase 5 (one-command pipeline, incremental vs full)
+  - [x] Owner: go / no-go for Phase 5 (go given in chat 2026-12-29)
+
+### Step 5.1: One-command pipeline (2026-12-29)
+- **Built:** `src/orchestration/run_pipeline.py`, `scripts/bench_incremental.py`, 3 tests,
+  `docs/05_pipeline.md`, D-29 (Proposed).
+- **Files:** above, plus `tests/test_pipeline.py`, `benchmarks/results.csv`, `docs/decisions.md`,
+  `docs/execution.md`, `docs/callgraph/*`, `README.md`.
+- **Commit:** "Phase 5 (part 1): one-command pipeline and benchmark script" (see `git log`).
+- **Key numbers (real runs, owner's Mac):** pipeline on the real lake with nothing new: 11.846 s
+  (`ef13149b6f2b`), one run, on battery: not a benchmark. 43 tests pass; `ruff` clean; call graph 23 files, 81 functions, 124 edges.
+- **Benchmark script check:** ran end to end once on tiny made-up files, with results sent to a
+  temporary CSV. Those numbers mean nothing and are not kept.
+- **Problems and fixes:** the Mac is on battery, so the real benchmark did not run. The script
+  refuses to start in that case.
+- **Open items:** the benchmark (this also covers the timed Rung 2 runs from Phase 2).
+- **Next actions:**
+  - [ ] Owner: approve or reject D-29
+  - [ ] Owner: plug the Mac in; then `caffeinate -i python scripts/bench_incremental.py`
+  - [ ] Write the results into `docs/05_pipeline.md`, D-20, D-24, D-28 and D-29; close Phase 5

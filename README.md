@@ -10,7 +10,7 @@ cloud cluster (D-16): there is no multi-node run and no cloud cost in this repo.
   the same TLC data on Databricks Free Edition with an ML forecasting model. This repo is the
   raw Spark performance project (D-12).
 
-**Status:** Phase 0 done. Phase 1: free local path chosen and approved (D-16..D-18); Mac set up and the 38,271,350-row sample checked there. Phase 2: bronze built and checked on that sample and on Rung 2 (98,778,816 rows) (see [docs/02_bronze.md](docs/02_bronze.md)); Phase 3: silver built on the same data, 136,365,046 trips (see [docs/03_silver.md](docs/03_silver.md)); Phase 4: three gold tables from it (see [docs/04_gold.md](docs/04_gold.md)). 3,385,396,923 rows of official TLC data confirmed available (see [docs/00_data_feasibility.md](docs/00_data_feasibility.md)). No benchmark results yet. Every
+**Status:** Phase 0 done. Phase 1: free local path chosen and approved (D-16..D-18); Mac set up and the 38,271,350-row sample checked there. Phase 2: bronze built and checked on that sample and on Rung 2 (98,778,816 rows) (see [docs/02_bronze.md](docs/02_bronze.md)); Phase 3: silver built on the same data, 136,365,046 trips (see [docs/03_silver.md](docs/03_silver.md)); Phase 4: three gold tables from it (see [docs/04_gold.md](docs/04_gold.md)). Phase 5: one command runs all three layers; its benchmark is not run yet (see [docs/05_pipeline.md](docs/05_pipeline.md)). 3,385,396,923 rows of official TLC data confirmed available (see [docs/00_data_feasibility.md](docs/00_data_feasibility.md)). No benchmark results yet. Every
 number that appears here later will come from `benchmarks/results.csv`.
 
 ## Run locally
@@ -18,4 +18,6 @@ number that appears here later will come from `benchmarks/results.csv`.
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 python -m pytest -q
+python scripts/download_sample.py yellow:2026-04 fhvhv:2026-04   # one month of both datasets
+python -m src.orchestration.run_pipeline                        # bronze, silver, gold
 ```
