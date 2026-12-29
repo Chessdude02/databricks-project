@@ -1,6 +1,6 @@
 # Phase 1: Azure feasibility gate and environment
 
-**Status (2026-12-29): owner chose the free local path (D-16, Proposed).** Sections 1-6
+**Status (2026-12-29): owner chose the free local path (D-16, Decided 2026-12-29).** Sections 1-6
 below are the Azure study from 2026-12-07. It is kept as a record but is **not used** while
 D-16 stands. The local plan is in section 7.
 

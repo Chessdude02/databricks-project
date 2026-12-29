@@ -1,7 +1,8 @@
 # Project rules for Claude Code sessions
 
-NYC TLC trip data -> Medallion (bronze/silver/gold) on open-source Delta Lake, developed
-locally, scaled on Azure for Students. Read `docs/decisions.md` and `docs/execution.md`
+NYC TLC trip data -> Medallion (bronze/silver/gold) on open-source Delta Lake. All runs on
+the owner's MacBook Air M5, no cloud (D-16). The Azure rules below still apply if any cloud
+use is ever proposed again. Read `docs/decisions.md` and `docs/execution.md`
 before changing anything.
 
 ## Hard constraints

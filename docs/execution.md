@@ -313,7 +313,9 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
 - **Open items:** D-16 changes Decided entries D-03 and D-05; they are marked only after the
   owner approves. Mac specs still unknown.
 - **Next actions:**
-  - [ ] Owner: approve or reject D-16, D-17, D-18
+  - [x] Owner: approve or reject D-16, D-17, D-18 (all approved 2026-12-29; D-13..D-15
+        marked Superseded by D-16; D-03 and D-05 got a dated "cloud part superseded" line;
+        `CLAUDE.md` intro updated)
   - [ ] Owner: report Mac RAM, P/E cores, free disk, macOS version
   - [ ] Owner: run the Mac setup (`docs/01_environment.md` section 7), paste `pytest` and Rung 1 output
   - [ ] Set S/M/L configs from the specs; then Phase 2 (bronze)

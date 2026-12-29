@@ -7,9 +7,9 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 |----|------|--------|----------|-------------------|
 | D-01 | 2026-11-28 | Decided | Use real NYC TLC trip data, not simulated data | D-02 |
 | D-02 | 2026-11-28 | Decided | Medallion architecture on Delta Lake with Spark SQL | D-01, D-06 |
-| D-03 | 2026-11-28 | Decided | Azure for Students ($100 credit, no card) as the cloud | D-04, D-05 |
+| D-03 | 2026-11-28 | Decided (cloud part superseded by D-16) | Azure for Students ($100 credit, no card) as the cloud | D-04, D-05 |
 | D-04 | 2026-11-28 | Decided | $100 credit is a hard wall; plan for at most $60 | D-03, D-05 |
-| D-05 | 2026-11-28 | Decided | Develop/test locally, then scale on cloud with a scale ladder | D-03, D-04 |
+| D-05 | 2026-11-28 | Decided (cloud part superseded by D-16) | Develop/test locally, then scale on cloud with a scale ladder | D-03, D-04 |
 | D-06 | 2026-11-28 | Decided | Open-source Delta Lake + Spark, portable across Azure services | D-02, D-09 |
 | D-07 | 2026-11-28 | Decided | Partition by `year_month`, not by day | D-02 |
 | D-08 | 2026-11-28 | Decided | Structured Streaming with `trigger(availableNow=True)` for incremental runs | D-02 |
@@ -17,12 +17,12 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-10 | 2026-11-28 | Decided | Scope = Yellow + FHVHV; nested scale ladder ending at 2026-09 (Rung 4 = 1.07B rows) | D-01, D-04, D-05 |
 | D-11 | 2026-11-28 | Decided | File list from a browser-saved TLC page snapshot; polite, sequential curl downloads | D-01 |
 | D-12 | 2026-12-07 | Decided | This project lives in its own repo (`databricks-project`), separate from the Databricks ML repo | D-03 |
-| D-13 | 2026-12-07 | Proposed | Compute: self-managed Spark + Delta on Azure VMs (DASv5), created per session and deleted after | D-03, D-04, D-06, D-12 |
-| D-14 | 2026-12-07 | Proposed | Region: eastus unless the quota check says otherwise; everything in one region and one resource group | D-13 |
-| D-15 | 2026-12-07 | Proposed | Cost accounting: `computed` from the captured list-price file per run; reconcile with the credit balance after each session | D-04, D-13 |
-| D-16 | 2026-12-29 | Proposed | Compute: owner's MacBook Air M5 only, $0 cloud spend. Would replace D-13, D-14, D-15 and the cloud parts of D-03 and D-05 | D-03, D-04, D-05, D-13, D-14, D-15 |
-| D-17 | 2026-12-29 | Proposed | "3 cluster configs" benchmark becomes 3 local Spark configs on one machine; README says plainly there is no multi-node cluster | D-16, D-18 |
-| D-18 | 2026-12-29 | Proposed | Local scale target: Rung 3 (515M rows) required; Rung 4 (1.07B rows) only if the Mac's RAM and free disk allow; ask before each rung | D-10, D-16 |
+| D-13 | 2026-12-07 | Superseded by D-16 | Compute: self-managed Spark + Delta on Azure VMs (DASv5), created per session and deleted after | D-03, D-04, D-06, D-12 |
+| D-14 | 2026-12-07 | Superseded by D-16 | Region: eastus unless the quota check says otherwise; everything in one region and one resource group | D-13 |
+| D-15 | 2026-12-07 | Superseded by D-16 | Cost accounting: `computed` from the captured list-price file per run; reconcile with the credit balance after each session | D-04, D-13 |
+| D-16 | 2026-12-29 | Decided | Compute: owner's MacBook Air M5 only, $0 cloud spend. Replaces D-13, D-14, D-15 and the cloud parts of D-03 and D-05 | D-03, D-04, D-05, D-13, D-14, D-15 |
+| D-17 | 2026-12-29 | Decided | "3 cluster configs" benchmark becomes 3 local Spark configs on one machine; README says plainly there is no multi-node cluster | D-16, D-18 |
+| D-18 | 2026-12-29 | Decided | Local scale target: Rung 3 (515M rows) required; Rung 4 (1.07B rows) only if the Mac's RAM and free disk allow; ask before each rung | D-10, D-16 |
 
 ---
 
@@ -70,7 +70,8 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Expected effect:** Enough compute for at least Rung 2-3 of the scale ladder.
 - **Actual measured effect:** not measured yet.
 - **Evidence:** not measured yet (Phase 1 feasibility gate).
-- **Related decisions:** D-04, D-05.
+- **Related decisions:** D-04, D-05, D-16.
+  - 2026-12-29: cloud part superseded by D-16 (owner chose the free local path; no Azure use).
 
 ## D-04: Hard budget, plan for at most $60
 - **Date / status:** 2026-11-28 / Decided
@@ -98,7 +99,8 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Expected effect:** Most bugs found at $0; cloud spend goes to measured runs.
 - **Actual measured effect:** not measured yet.
 - **Evidence:** not measured yet.
-- **Related decisions:** D-03, D-04.
+- **Related decisions:** D-03, D-04, D-16.
+  - 2026-12-29: cloud part superseded by D-16 (owner chose the free local path; no Azure use).
 
 ## D-06: Open-source Delta Lake and Spark, portable across Azure services
 - **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
@@ -201,7 +203,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-03.
 
 ## D-13: Compute = self-managed Spark + Delta on Azure VMs, created per session
-- **Date / status:** 2026-12-07 / Proposed
+- **Date / status:** 2026-12-07 / Superseded by D-16 (2026-12-29)
 - **Context:** Phase 1 gate. Must fit an unknown student vCPU quota and a $40 stop line. Prices captured 2026-12-07 (`docs/data/azure_prices_2026-12-07.csv`, eastus list).
 - **Options considered:**
   - A. Azure Databricks Premium jobs compute ($0.83-0.98/h for driver + 1 worker, DBUs per node unverified): not chosen, 2.3-2.7x the cost per core, may be blocked on student subscriptions (unverified), and the sister repo already covers Databricks.
@@ -217,7 +219,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-03, D-04, D-06, D-12.
 
 ## D-14: Region eastus (pending quota check), one region, one resource group
-- **Date / status:** 2026-12-07 / Proposed
+- **Date / status:** 2026-12-07 / Superseded by D-16 (2026-12-29)
 - **Context:** Region sets price and quota. Student subscriptions may restrict regions (unverified until `infra/phase1_check.sh` runs).
 - **Options considered:**
   - eastus2 / westus2: same DASv5 list prices as eastus (D4as_v5 $0.172/h, D8as_v5 $0.344/h, price file 2026-12-07); kept as equal fallbacks if eastus quota is too small.
@@ -232,7 +234,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-13.
 
 ## D-15: Cost accounting from the captured price file; reconcile with the credit balance
-- **Date / status:** 2026-12-07 / Proposed
+- **Date / status:** 2026-12-07 / Superseded by D-16 (2026-12-29)
 - **Context:** Cost Management data lags by hours and student credit is shown on a separate page; benchmarks need a cost per run right away.
 - **Options considered:**
   - Only Azure Cost Management numbers: not chosen as the only source, lags and is per day/resource, not per run.
@@ -246,7 +248,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-04, D-13.
 
 ## D-16: Compute = owner's MacBook Air M5 only, no cloud spend
-- **Date / status:** 2026-12-29 / Proposed
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
 - **Context:** The owner chose "fully free, local" in chat on 2026-12-29. D-13..D-15 were never approved. D-03 (Azure) and D-05 (scale on cloud) are `Decided`, so this entry changes Decided decisions and needs the owner's explicit approval before those are marked superseded.
 - **Options considered:**
   - D-13 self-managed Spark on Azure VMs: not chosen, the owner does not want to use the credit; it would also need cluster scripts and a watchdog we have not built.
@@ -263,9 +265,10 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Actual measured effect:** not measured yet.
 - **Evidence:** owner's message in chat 2026-12-29 ("Fully free local").
 - **Related decisions:** D-03, D-04, D-05, D-13, D-14, D-15. If approved: D-13, D-14, D-15 become `Superseded by D-16`; D-03 and D-05 get a dated line "cloud part superseded by D-16".
+  - 2026-12-29: owner approved; the markings above are done.
 
 ## D-17: Benchmark 3 local Spark configs instead of 3 clusters
-- **Date / status:** 2026-12-29 / Proposed
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
 - **Context:** The brief asks for 3 cluster configs. With D-16 there is one machine.
 - **Options considered:**
   - Drop the config comparison: not chosen, loses the "how does it scale with cores" result, which is still real on one machine.
@@ -284,7 +287,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-16, D-18.
 
 ## D-18: Local scale target: Rung 3 required, Rung 4 if the Mac allows
-- **Date / status:** 2026-12-29 / Proposed
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
 - **Context:** D-10 set the ladder up to Rung 4 (1,066,506,491 rows, 24.89 GB of raw parquet). The brief wants 500M+ rows, ideally 1B+. A laptop's RAM and disk now set the ceiling.
 - **Options considered:**
   - Rung 4 required: not chosen yet, may not fit a 16 GB Mac or its free disk; decided after the specs are known.
