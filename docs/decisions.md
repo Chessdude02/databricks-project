@@ -25,6 +25,10 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-18 | 2026-12-29 | Decided | Local scale target: Rung 3 (515M rows) required; Rung 4 (1.07B rows) only if the Mac's RAM and free disk allow; ask before each rung | D-10, D-16 |
 | D-19 | 2026-12-29 | Decided | Bronze: one fixed schema per dataset, each file mapped from its own footer; unknown drift stops the load | D-02, D-06, D-10 |
 | D-20 | 2026-12-29 | Decided | Bronze loads: batch per file, manifest table, one month replaced at a time | D-06, D-07, D-08 |
+| D-21 | 2026-12-29 | Decided | Silver: one shared `trips` table, partitioned by dataset and `year_month` | D-07, D-10 |
+| D-22 | 2026-12-29 | Decided | Silver: impossible rows go to `rejected_trips` with a reason; unusual rows stay, flagged | D-02, D-21 |
+| D-23 | 2026-12-29 | Decided | Silver does not remove duplicates | D-21, D-22 |
+| D-24 | 2026-12-29 | Decided | Stream new months into silver; find reloaded months by load time and rebuild only those | D-08, D-20 |
 
 ---
 
@@ -337,3 +341,61 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
   - 2026-12-29: Rung 2 on top of Rung 1: 13 files found, only the 8 new ones loaded, 71.909 s (1 run, on battery; run_id `5e797f1ea993`).
 - **Evidence:** results.csv run_ids `4d1242637f35`, `9d4534a9a8ae`, `9a379c3b9270`, `923643bd72a2`; `tests/test_bronze_ingest.py` (re-run, reload, lost manifest, stream picks up only a new month).
 - **Related decisions:** D-06, D-07, D-08.
+
+## D-21: One shared silver trip table for yellow and FHVHV
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** Yellow and FHVHV describe the same things with different names (`trip_distance` / `trip_miles`). Gold needs both (D-10).
+- **Options considered:**
+  - One silver table per dataset: not chosen, every gold query would have to repeat the name mapping and a union.
+  - Shared table with only the common columns: not chosen, loses `driver_pay`, `passenger_count` and others for good.
+- **Decision:** `silver/trips` with shared names, all bronze columns kept, NULL where a dataset has no such column. Partitioned by `dataset`, then `year_month` (extends D-07; still the file's month).
+- **Factors:** One place for rules; a month of one dataset can be replaced alone.
+- **Trade-offs accepted:** Wide table with empty columns. `fare_amount` is not exactly the same thing in both datasets. FHVHV `total_amount` stays NULL because TLC gives none.
+- **Expected effect:** Gold reads one table.
+- **Actual measured effect:** 2026-12-29, Rungs 1+2: 136,365,046 rows, 4,308,963,483 bytes = 1.11x bronze; 293 month x column checksums equal to bronze.
+- **Evidence:** `src/silver/mapping.py`, `tests/test_silver.py`, `scripts/verify_silver.py`, `docs/03_silver.md`.
+- **Related decisions:** D-07, D-10.
+
+## D-22: Impossible rows are set aside with a reason, unusual rows are flagged
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** The bronze profile found a few impossible rows and many unusual ones.
+- **Options considered:**
+  - Delete bad rows: not chosen, nobody could check later what was removed.
+  - Keep everything and only flag: not chosen, every gold query would have to remember the filter.
+  - Also reject negative fares and zero distances: not chosen, they are common (290,895 negative yellow fares) and may be real corrections (not checked).
+- **Decision:** To `silver/rejected_trips` with `reject_reason`: missing pickup or dropoff time, dropoff before pickup, longer than 24 hours, pickup more than one calendar month from the file's month. Flagged and kept: negative fare, zero distance, over 200 miles, pickup outside the file's month.
+- **Factors:** trips + rejected = bronze can be checked on every run.
+- **Trade-offs accepted:** The 24-hour, one-month and 200-mile limits are judgement calls. A row with two problems stores only the first reason.
+- **Expected effect:** Very few rows leave the main table.
+- **Actual measured effect:** 2026-12-29, Rungs 1+2: 746 of 136,365,792 rows rejected (410 / 199 / 137, none for missing time), all yellow.
+- **Evidence:** `docs/data/bronze_profile.csv`, `tests/test_silver.py`, `docs/03_silver.md`.
+- **Related decisions:** D-02, D-21.
+
+## D-23: Silver does not remove duplicates
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** TLC gives no unique trip ID. Profile: 1 exact duplicate row in 136,365,792; 191,600 extra yellow rows share times, zones and vendor with another row but differ elsewhere.
+- **Options considered:**
+  - Remove rows with the same times, zones and vendor: not chosen, they differ in other columns and may be fare corrections (not checked).
+  - Remove exact duplicates only: not chosen, a full shuffle of every month to remove 1 row.
+- **Decision:** Keep all rows. Loading twice is already prevented by D-20 and D-24.
+- **Factors:** No real data lost on a guess; no extra shuffle.
+- **Trade-offs accepted:** Trip counts may be slightly high; gold must state how it treats negative fares.
+- **Expected effect:** Silver build needs no shuffle for deduplication.
+- **Actual measured effect:** not measured (no comparison run with deduplication).
+- **Evidence:** `docs/data/bronze_profile.csv` (`exact_duplicate_extra_rows`, `same_trip_key_extra_rows`).
+- **Related decisions:** D-21, D-22.
+
+## D-24: Stream new months, rebuild reloaded months
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** Reloading a bronze month rewrites its partition (D-20). Tested on a small table: the default stream stops with `DELTA_SOURCE_TABLE_IGNORE_CHANGES`; with `skipChangeCommits` it goes on but silently keeps the old rows of that month.
+- **Options considered:**
+  - Default stream: not chosen, one reloaded month blocks all new data.
+  - `skipChangeCommits` alone: not chosen, silver would be out of date without anyone knowing.
+  - Rebuild all of silver after a reload: not chosen, cost grows with total data.
+- **Decision:** Stream with `skipChangeCommits` and `availableNow` (D-08). Silver stores bronze's load time per row; after the stream, months whose load time differs from bronze are replaced alone. Then every month's row count must match bronze.
+- **Factors:** Also repairs a month after a crash. Each streamed batch is written with a Delta transaction ID, so a retry does not duplicate rows.
+- **Trade-offs accepted:** More code than a plain stream, and a per-month check on every run that reads one column of bronze and silver. Gold will need the same idea.
+- **Expected effect:** Run cost follows new and changed months, plus the check.
+- **Actual measured effect:** 2026-12-29: re-run with nothing new 9.657 s against 154.048 s for the full build (1 run each, on battery, not D-17 benchmarks). Month rebuild tested on tiny files only.
+- **Evidence:** `tests/test_silver.py`, results.csv run_ids `2ed08dd2e64e`, `f12c5ea15fd6`.
+- **Related decisions:** D-08, D-20.

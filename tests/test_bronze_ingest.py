@@ -3,34 +3,16 @@
 from datetime import datetime
 
 import pyarrow as pa
-import pyarrow.fs
-import pyarrow.parquet as pq
 import pytest
+from tlc_files import write_raw
 
 from src.bronze.ingest import list_raw_files, run_bronze
 from src.bronze.schemas import BRONZE_SCHEMAS
 from src.common.config import Config
 
-_VALUES = {
-    "bigint": (1, pa.int64()),
-    "double": (2.5, pa.float64()),
-    "string": ("N", pa.string()),
-    "timestamp_ntz": (datetime(2024, 1, 5, 23, 30), pa.timestamp("us")),
-}
-
 
 def write_yellow(cfg, ym, rows=3, **overrides):
-    """Write a yellow file. overrides: column=(value, type), or column=None to leave it out."""
-    data = {}
-    for name, bronze_type in BRONZE_SCHEMAS["yellow"].items():
-        spec = overrides.pop(name, _VALUES[bronze_type])
-        if spec is not None:
-            data[name] = pa.array([spec[0]] * rows, spec[1])
-    for name, spec in overrides.items():
-        data[name] = pa.array([spec[0]] * rows, spec[1])
-    folder = f"{cfg.raw_root}/yellow"
-    pa.fs.LocalFileSystem().create_dir(folder)
-    pq.write_table(pa.table(data), f"{folder}/yellow_tripdata_{ym}.parquet")
+    write_raw(cfg, "yellow", ym, rows, **overrides)
 
 
 @pytest.fixture
