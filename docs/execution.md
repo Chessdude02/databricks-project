@@ -658,6 +658,6 @@ New gold table:
   refuses to start in that case.
 - **Open items:** the benchmark (this also covers the timed Rung 2 runs from Phase 2).
 - **Next actions:**
-  - [ ] Owner: approve or reject D-29
+  - [x] Owner: approve or reject D-29 (approved in chat 2026-12-29)
   - [ ] Owner: plug the Mac in; then `caffeinate -i python scripts/bench_incremental.py`
   - [ ] Write the results into `docs/05_pipeline.md`, D-20, D-24, D-28 and D-29; close Phase 5

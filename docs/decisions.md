@@ -33,7 +33,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-26 | 2026-12-29 | Decided | Gold: money nets all rows; trips, miles and time skip negative-fare rows | D-22, D-23 |
 | D-27 | 2026-12-29 | Decided | Gold: leave out trips outside the file's month; label fares and tips plainly; add TLC zone names | D-01, D-22 |
 | D-28 | 2026-12-29 | Decided | Gold recalculates changed months in batch (exception to D-08) | D-08, D-24 |
-| D-29 | 2026-12-29 | Proposed | Pipeline runs as one plain Python command, no orchestration tool | D-16, D-20, D-24, D-28 |
+| D-29 | 2026-12-29 | Decided | Pipeline runs as one plain Python command, no orchestration tool | D-16, D-20, D-24, D-28 |
 
 ---
 
@@ -464,7 +464,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-08, D-24.
 
 ## D-29: One plain Python command runs the pipeline
-- **Date / status:** 2026-12-29 / Proposed (built; needs owner approval)
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
 - **Context:** Three layers have to run in order on one laptop, about once a month when TLC publishes files.
 - **Options considered:**
   - Airflow or Dagster: not chosen, a service to install and keep running for three steps in a row.
