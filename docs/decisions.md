@@ -286,6 +286,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Benchmark noise rules (part of this decision):** laptop on power, other apps closed, the same power mode for every run, 2 minutes pause between runs, first run dropped if it is a cold-cache outlier (and said so). If the spread between runs is above ~15%, the result is marked "noisy".
 - **Related decisions:** D-16, D-18.
   - 2026-12-29: owner reported 24 GB RAM, 1 TB disk (owner-reported, unverified). Planned Spark memory (`spark.driver.memory`; in local mode the driver does all the work): S 4g, M 8g, L 14g, leaving ~10 GB for macOS. Core counts per config wait for the P/E core numbers.
+  - 2026-12-29: owner reported 4 performance + 6 efficiency cores, macOS 26.6 (owner-reported, unverified). Configs: S = `local[2]` + 4g, M = `local[4]` + 8g, L = `local[10]` + 14g. macOS decides which core type runs each thread; Spark cannot pin threads to performance cores, so M is "4 threads", not "the 4 fast cores". L adds 6 slower cores, so less than 2.5x over M is expected (expectation, not a result).
 
 ## D-18: Local scale target: Rung 3 required, Rung 4 if the Mac allows
 - **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)

@@ -317,6 +317,7 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
         marked Superseded by D-16; D-03 and D-05 got a dated "cloud part superseded" line;
         `CLAUDE.md` intro updated)
   - [x] Owner: report Mac RAM and disk (24 GB, 1 TB, 2026-12-29, owner-reported)
-  - [ ] Owner: report P/E core counts and macOS version
+  - [x] Owner: report P/E core counts and macOS version (4 P + 6 E, macOS 26.6)
   - [ ] Owner: run the Mac setup (`docs/01_environment.md` section 7), paste `pytest` and Rung 1 output
-  - [ ] Set S/M/L configs from the specs; then Phase 2 (bronze)
+  - [x] Set S/M/L configs from the specs (D-17 dated line 2026-12-29)
+  - [ ] Phase 2 (bronze)
