@@ -152,6 +152,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Trade-offs accepted:** Streaming semantics (watermarks, foreachBatch) are harder to explain and test than batch.
 - **Expected effect:** Incremental run cost scales with new data, not total data.
 - **Actual measured effect:** not measured yet (Phase 5 incremental vs full benchmark).
+  - 2026-12-29: one new month (25.1% of the rows) took 25.9% of the full build time over all three layers; 295.275 s full, 76.331 s for one new month (medians of 3, on power; the second is noisy, 15.5% spread). Benchmark `20261229-170832` in results.csv.
 - **Evidence:** not measured yet.
 - **Related decisions:** D-02.
   - 2026-12-29: silver to gold does not stream (D-28). Bronze to silver still does.
@@ -299,6 +300,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-16, D-18.
   - 2026-12-29: owner reported 24 GB RAM, 1 TB disk (owner-reported, unverified). Planned Spark memory (`spark.driver.memory`; in local mode the driver does all the work): S 4g, M 8g, L 14g, leaving ~10 GB for macOS. Core counts per config wait for the P/E core numbers.
   - 2026-12-29: owner reported 4 performance + 6 efficiency cores, macOS 26.6 (owner-reported, unverified). Configs: S = `local[2]` + 4g, M = `local[4]` + 8g, L = `local[10]` + 14g. macOS decides which core type runs each thread; Spark cannot pin threads to performance cores, so M is "4 threads", not "the 4 fast cores". L adds 6 slower cores, so less than 2.5x over M is expected (expectation, not a result).
+  - 2026-12-29: 10 threads with 4 GB ran out of memory in bronze on Rung 2 (sort before the partitioned write). Default `DRIVER_MEMORY` changed from 4g to 14g so the default run is config L. S (2 threads, 4g) is not affected as far as we know (not tested).
 
 ## D-18: Local scale target: Rung 3 required, Rung 4 if the Mac allows
 - **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
@@ -344,6 +346,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Trade-offs accepted:** A file changed without a size change is missed (use `--force`). Files load one after another. Reloading a month is expected to stop a stream reading bronze (not tested), so silver needs a plan. `year_month` can differ from the pickup month.
 - **Expected effect:** Load time grows with new files, not with all files.
 - **Actual measured effect:** 2026-12-29: Rung 1 load median 37.564 s (3 runs); re-run with nothing new 2.910 s (1 run). On battery, not D-17 benchmarks.
+  - 2026-12-29, on power, config L, medians of 3: bronze 84.748 s for all of Rung 2, 24.959 s for one new month (noisy). Benchmark `20261229-170832`.
   - 2026-12-29: Rung 2 on top of Rung 1: 13 files found, only the 8 new ones loaded, 71.909 s (1 run, on battery; run_id `5e797f1ea993`).
 - **Evidence:** results.csv run_ids `4d1242637f35`, `9d4534a9a8ae`, `9a379c3b9270`, `923643bd72a2`; `tests/test_bronze_ingest.py` (re-run, reload, lost manifest, stream picks up only a new month).
 - **Related decisions:** D-06, D-07, D-08.
@@ -403,6 +406,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Trade-offs accepted:** More code than a plain stream, and a per-month check on every run that reads one column of bronze and silver. Gold will need the same idea.
 - **Expected effect:** Run cost follows new and changed months, plus the check.
 - **Actual measured effect:** 2026-12-29: re-run with nothing new 9.657 s against 154.048 s for the full build (1 run each, on battery, not D-17 benchmarks). Month rebuild tested on tiny files only.
+  - 2026-12-29, on power, config L, medians of 3: silver 178.955 s for all of Rung 2, 37.729 s for one new month. Benchmark `20261229-170832`.
   - 2026-12-29: rebuild run on real data (yellow 2026-02, in a throwaway copy of the lake): 1 month rebuilt, 293 checksums still equal to bronze (run_id `bbb94493fd18`).
 - **Evidence:** `tests/test_silver.py`, results.csv run_ids `2ed08dd2e64e`, `f12c5ea15fd6`.
 - **Related decisions:** D-08, D-20.
@@ -460,6 +464,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Trade-offs accepted:** A small change recalculates its whole month. A change in silver's code without a bronze reload is not noticed (use `--force`).
 - **Expected effect:** Run cost follows changed months.
 - **Actual measured effect:** 2026-12-29 (1 run each, on battery, not D-17 benchmarks): all 13 months 27.912 s; one reloaded month 12.321 s; nothing new 6.116 s.
+  - 2026-12-29, on power, config L, medians of 3: gold 30.783 s for all of Rung 2, 12.343 s for one new month (noisy). Benchmark `20261229-170832`.
 - **Evidence:** `tests/test_gold.py`; results.csv run_ids `7d12b9656a93`, `618b549016ea`, `8611ec528efd`.
 - **Related decisions:** D-08, D-24.
 
@@ -473,6 +478,6 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** Simple, tested, and each layer is already safe to re-run.
 - **Trade-offs accepted:** No schedule, automatic retry or alerts. Nothing stops two runs from being started at the same time.
 - **Expected effect:** An update costs time for the new months plus a fixed check, not for all data.
-- **Actual measured effect:** not measured yet.
-- **Evidence:** `tests/test_pipeline.py`; `scripts/bench_incremental.py` (not run on real data yet).
+- **Actual measured effect:** 2026-12-29, Rung 2: 295.275 s full, 76.331 s for one new month (medians of 3, on power; the second is noisy, 15.5% spread).
+- **Evidence:** `tests/test_pipeline.py`; `scripts/bench_incremental.py`, benchmark `20261229-170832` in results.csv.
 - **Related decisions:** D-16, D-20, D-24, D-28.

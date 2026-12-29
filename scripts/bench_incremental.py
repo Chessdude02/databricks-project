@@ -35,6 +35,7 @@ NEW_MONTH = "2026-04"
 DATASETS = ["yellow", "fhvhv"]
 JOBS = ["pipeline_bronze", "pipeline_silver", "pipeline_gold", "pipeline_total"]
 NOISY_SPREAD = 0.15  # D-17
+CONFIG_L = {"CLUSTER_CONFIG": "L", "SPARK_MASTER": "local[10]", "DRIVER_MEMORY": "14g"}  # D-17
 
 
 def on_battery() -> bool:
@@ -86,7 +87,7 @@ def main() -> None:
         raise SystemExit("On battery: plug the Mac in first (D-17).")
 
     cfg = Config.from_env()
-    env = {"NODE_TYPE": "mac-air-m5-24gb" + ("-on-battery" if battery else "")}
+    env = {**CONFIG_L, "NODE_TYPE": "mac-air-m5-24gb" + ("-on-battery" if battery else "")}
     bench_id = time.strftime("%Y%m%d-%H%M%S")
     work = Path(tempfile.mkdtemp(prefix="bench_incremental_"))
     try:

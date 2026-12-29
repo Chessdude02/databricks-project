@@ -7,7 +7,7 @@ from src.common.spark import get_spark
 @pytest.fixture(scope="session")
 def spark(tmp_path_factory):
     warehouse = tmp_path_factory.mktemp("warehouse")
-    cfg = Config(spark_master="local[2]", shuffle_partitions=2)
+    cfg = Config(spark_master="local[2]", driver_memory="4g", shuffle_partitions=2)
     s = get_spark("tests", cfg, {"spark.sql.warehouse.dir": str(warehouse)})
     yield s
     s.stop()

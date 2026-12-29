@@ -32,8 +32,9 @@ class Config:
     lake_root: str = "lake"  # root folder/URI for bronze/silver/gold/checkpoints
     raw_root: str = "data/raw"  # where downloaded TLC parquet files are kept
     spark_master: str = "local[*]"
-    # In local mode the driver does all the work, so this is Spark's whole heap (D-17).
-    driver_memory: str = "4g"
+    # In local mode the driver does all the work, so this is Spark's whole heap. 14g goes with
+    # all 10 cores (D-17, config L); 4g ran out of memory with 10 threads on 2026-12-29.
+    driver_memory: str = "14g"
     shuffle_partitions: int = 8
     # Describes the compute for benchmark logging. Not used to create compute.
     cluster_config: str = "local"
@@ -52,7 +53,7 @@ class Config:
             lake_root=_env("LAKE_ROOT", "lake"),
             raw_root=_env("RAW_ROOT", "data/raw"),
             spark_master=_env("SPARK_MASTER", "local[*]"),
-            driver_memory=_env("DRIVER_MEMORY", "4g"),
+            driver_memory=_env("DRIVER_MEMORY", "14g"),
             shuffle_partitions=_env_int("SHUFFLE_PARTITIONS", 8),
             cluster_config=_env("CLUSTER_CONFIG", "local"),
             node_type=_env("NODE_TYPE", "local"),

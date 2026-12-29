@@ -46,7 +46,10 @@ Yellow + FHVHV, 2026-01 to 2026-04, loaded on top of Rung 1.
 - Spill is from Spark's event log, 4 GB driver memory, 10 threads. Peak memory per task was
   about 235 MB. The likely cause is the sort by partition column that Spark adds before a
   partitioned write (unverified). Every file is a single month, so that sort does no useful work.
-- **Still to do:** 3 runs into an empty lake, on power, with 2-minute pauses (D-17).
+- **Timed on power (D-17), config L with 14 GB, 3 runs into an empty lake:** median 84.748 s
+  (75.266-87.682, spread 14.7%). Benchmark `20261229-170832`, see `docs/05_pipeline.md`.
+- The sort before the partitioned write is confirmed as a step in bronze: it is where a later run
+  with 4 GB ran out of memory.
 
 ## For Phase 3 (silver)
 - Rung 2: 54 yellow trips have a pickup outside their file's month, fhvhv 0.

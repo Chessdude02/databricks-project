@@ -25,3 +25,35 @@ bbb94493fd18,2026-12-29T20:02:14+00:00,p3,silver_build,3399866,3399827,local,mac
 339505f1bf19,2026-12-29T20:11:06+00:00,p5,pipeline_silver,0,0,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,6.161,0.0,local_free,driver 4g; Rungs 1+2 already loaded; nothing new; single run
 f32d515a4472,2026-12-29T20:11:08+00:00,p5,pipeline_gold,0,0,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,2.672,0.0,local_free,driver 4g; Rungs 1+2 already loaded; nothing new; single run
 ef13149b6f2b,2026-12-29T20:11:08+00:00,p5,pipeline_total,0,0,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,11.846,0.0,local_free,driver 4g; Rungs 1+2 already loaded; nothing new; single run
+350cc0474d3b,2026-12-29T21:59:17+00:00,p5,pipeline_bronze,73951623,73951623,local,mac-air-m5-24gb,0,10,8,baseline,60.138,0.0,local_free,driver 4g; bench 20261229-165814 base build
+265511239de5,2026-12-29T22:00:44+00:00,p5,pipeline_silver,73951623,73951516,local,mac-air-m5-24gb,0,10,8,baseline,87.234,0.0,local_free,driver 4g; bench 20261229-165814 base build
+aac8ec039579,2026-12-29T22:01:02+00:00,p5,pipeline_gold,73951476,1202820,local,mac-air-m5-24gb,0,10,8,baseline,17.844,0.0,local_free,driver 4g; bench 20261229-165814 base build
+b7beb8ff4161,2026-12-29T22:01:02+00:00,p5,pipeline_total,73951623,1202820,local,mac-air-m5-24gb,0,10,8,baseline,165.215,0.0,local_free,driver 4g; bench 20261229-165814 base build
+7eaaa01e405a,2026-12-29T22:10:19+00:00,p5,pipeline_bronze,73951623,73951623,L,mac-air-m5-24gb,0,10,8,baseline,105.254,0.0,local_free,driver 14g; bench 20261229-170832 base build
+43720a120ae6,2026-12-29T22:12:50+00:00,p5,pipeline_silver,73951623,73951516,L,mac-air-m5-24gb,0,10,8,baseline,151.137,0.0,local_free,driver 14g; bench 20261229-170832 base build
+0676203cd672,2026-12-29T22:13:17+00:00,p5,pipeline_gold,73951476,1202820,L,mac-air-m5-24gb,0,10,8,baseline,27.4,0.0,local_free,driver 14g; bench 20261229-170832 base build
+68f050e041f4,2026-12-29T22:13:17+00:00,p5,pipeline_total,73951623,1202820,L,mac-air-m5-24gb,0,10,8,baseline,283.791,0.0,local_free,driver 14g; bench 20261229-170832 base build
+a59b8a5006bc,2026-12-29T22:16:37+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb,0,10,8,baseline,75.266,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 1/3
+f76a433b8767,2026-12-29T22:19:36+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb,0,10,8,baseline,178.955,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 1/3
+a13425d7251c,2026-12-29T22:20:05+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb,0,10,8,baseline,28.872,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 1/3
+a2f59c076f0a,2026-12-29T22:20:05+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb,0,10,8,baseline,283.092,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 1/3
+66856672ea73,2026-12-29T22:22:33+00:00,p5,pipeline_bronze,24827193,24827193,L,mac-air-m5-24gb,0,10,8,baseline,22.196,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 1/3
+c5c597692444,2026-12-29T22:23:08+00:00,p5,pipeline_silver,24827193,24827168,L,mac-air-m5-24gb,0,10,8,baseline,34.365,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 1/3
+b4bf9e7f5481,2026-12-29T22:23:19+00:00,p5,pipeline_gold,24827160,398960,L,mac-air-m5-24gb,0,10,8,baseline,10.989,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 1/3
+934c974f5b8c,2026-12-29T22:23:19+00:00,p5,pipeline_total,24827193,398960,L,mac-air-m5-24gb,0,10,8,baseline,67.55,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 1/3
+32b7d3935242,2026-12-29T22:26:47+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb,0,10,8,baseline,84.748,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 2/3
+39fc4b9b1940,2026-12-29T22:29:51+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb,0,10,8,baseline,183.967,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 2/3
+27c7d611d5e9,2026-12-29T22:30:22+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb,0,10,8,baseline,31.18,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 2/3
+cb4b1b32517d,2026-12-29T22:30:22+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb,0,10,8,baseline,299.894,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 2/3
+875ed90ac343,2026-12-29T22:32:55+00:00,p5,pipeline_bronze,24827193,24827193,L,mac-air-m5-24gb,0,10,8,baseline,26.259,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 2/3
+f58cc066bb4d,2026-12-29T22:33:33+00:00,p5,pipeline_silver,24827193,24827168,L,mac-air-m5-24gb,0,10,8,baseline,37.729,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 2/3
+64907f4e1202,2026-12-29T22:33:45+00:00,p5,pipeline_gold,24827160,398960,L,mac-air-m5-24gb,0,10,8,baseline,12.343,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 2/3
+aef7255449ae,2026-12-29T22:33:45+00:00,p5,pipeline_total,24827193,398960,L,mac-air-m5-24gb,0,10,8,baseline,76.331,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 2/3
+9a4ca0d42d34,2026-12-29T22:37:17+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb,0,10,8,baseline,87.682,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 3/3
+616262d9d32c,2026-12-29T22:40:13+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb,0,10,8,baseline,176.811,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 3/3
+d052d9527b50,2026-12-29T22:40:44+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb,0,10,8,baseline,30.783,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 3/3
+c2980a230300,2026-12-29T22:40:44+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb,0,10,8,baseline,295.275,0.0,local_free,driver 14g; bench 20261229-170832 full repeat 3/3
+f32e228ba8ff,2026-12-29T22:43:16+00:00,p5,pipeline_bronze,24827193,24827193,L,mac-air-m5-24gb,0,10,8,baseline,24.959,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 3/3
+ea1f6ca86509,2026-12-29T22:43:55+00:00,p5,pipeline_silver,24827193,24827168,L,mac-air-m5-24gb,0,10,8,baseline,39.381,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 3/3
+07e9425592d8,2026-12-29T22:44:10+00:00,p5,pipeline_gold,24827160,398960,L,mac-air-m5-24gb,0,10,8,baseline,15.05,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 3/3
+db478436b700,2026-12-29T22:44:10+00:00,p5,pipeline_total,24827193,398960,L,mac-air-m5-24gb,0,10,8,baseline,79.39,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 3/3

@@ -32,7 +32,7 @@ All commands run from the repo root with the venv active.
 | Compare silver with bronze, column by column | `python scripts/verify_silver.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Full pipeline (bronze, silver, gold) | `python -m src.orchestration.run_pipeline [--notes "..."]` | n/a | built, run 2026-12-29 (nothing new to load) |
-| Benchmark: full build vs one new month | `caffeinate -i python scripts/bench_incremental.py` (Mac on power) | n/a | built, **not run on real data yet** |
+| Benchmark: full build vs one new month | `caffeinate -i python scripts/bench_incremental.py` (Mac on power) | n/a | built, run 2026-12-29 (Rung 2) |
 
 Without `--page-file`, `tlc_inventory.py` fetches the TLC page itself; that currently fails
 with HTTP 403 from nyc.gov (see Failure paths and D-11).
@@ -281,6 +281,7 @@ Phase 0 data files (built):
 | A loaded month is reloaded (changed file or `--force`) | partition rewritten in Delta | Only that month is replaced | Nothing to do: the next silver run rebuilds that month (D-24, tested on tiny files) |
 | Silver job dies between its two tables | one table has the batch, the other not | Next run retries the batch; Delta skips the part already written (tested) | Re-run |
 | Silver rows lost or doubled | `RuntimeError: ... bronze X rows, silver Y trips + Z rejected` | Stops, no results.csv row | Find the cause; then delete `lake/silver` **and** `lake/checkpoints/silver_*` together and re-run |
+| Too little memory for the number of threads | `OutOfMemoryError: Java heap space` (seen with 10 threads and 4g) | Job stops; the month is not in the manifest | Raise `DRIVER_MEMORY` or lower `SPARK_MASTER` threads, re-run |
 | A layer fails inside `run_pipeline` | exit code 1, error of that layer | Later layers do not run; finished layers keep their results | Fix the cause, run the same command again |
 | Two pipeline runs at the same time | not tested | Nothing prevents it | Start only one |
 | Benchmark started or continued on battery | "On battery" / "was unplugged" message | Stops; rows already logged stay in results.csv | Plug in, start again (new benchmark ID) |
@@ -303,7 +304,7 @@ All read in `src/common/config.py` (`Config.from_env`).
 | `LAKE_ROOT` | `lake` | Root for bronze/silver/gold/checkpoints (`abfss://...` on Azure) |
 | `RAW_ROOT` | `data/raw` | Where `download_sample.py` saves and `phase0_sample_check.py` reads raw parquet |
 | `SPARK_MASTER` | `local[*]` | Spark master (local only) |
-| `DRIVER_MEMORY` | `4g` | `spark.driver.memory` (local only; the driver does all the work) |
+| `DRIVER_MEMORY` | `14g` | `spark.driver.memory` (local only; the driver does all the work). 14g goes with all 10 cores (D-17, L) |
 | `SHUFFLE_PARTITIONS` | `8` | `spark.sql.shuffle.partitions` |
 | `CLUSTER_CONFIG` | `local` | Label in results.csv |
 | `NODE_TYPE` | `local` | Label in results.csv |
@@ -573,7 +574,7 @@ New gold table:
 - **Problems and fixes:** the Mac was still on battery, so the 3 timed runs D-17 asks for were not done.
 - **Open items:** Rung 2 benchmark on power. Spill in FHVHV writes: cause not confirmed.
 - **Next actions:**
-  - [ ] Owner: plug the Mac in; then 3 timed Rung 2 loads with 2-minute pauses
+  - [x] Owner: plug the Mac in; then 3 timed Rung 2 loads with 2-minute pauses (step 5.2)
   - [ ] Owner: go / no-go for Phase 3 (silver)
 
 ### Checkpoint: resume here (2026-12-29)
@@ -584,7 +585,7 @@ New gold table:
   `python -m src.bronze.ingest --datasets yellow fhvhv green`.
 - **Check before starting:** `git pull`, `. .venv/bin/activate`, `python -m pytest -q` (expect 27 passed).
 - **Two open items, owner picks the order:**
-  - [ ] Rung 2 benchmark. Needs: Mac on power, other apps closed. 3 loads of the 8 Rung 2 files
+  - [x] Rung 2 benchmark (done in step 5.2). Needs: Mac on power, other apps closed. 3 loads of the 8 Rung 2 files
         only, each into its own empty `LAKE_ROOT` outside `lake/`, 2-minute pauses, median and
         spread reported (D-17). `RAW_ROOT` must point to a folder with only the Rung 2 files,
         because `ingest` loads everything it finds.
@@ -617,7 +618,7 @@ New gold table:
 - **Open items:** Rung 2 benchmark still waits for the Mac on power. Month rebuild not yet run on
   real data. Spill cause not confirmed (Phase 6). Reason for yellow near-duplicates not checked.
 - **Next actions:**
-  - [ ] Owner: plug the Mac in for the timed Rung 2 loads (bronze and silver)
+  - [x] Owner: plug the Mac in for the timed Rung 2 loads (bronze and silver) (step 5.2)
   - [x] Owner: go / no-go for Phase 4 (gold) (go given in chat 2026-12-29)
 
 ### Step 4.1: Gold on Rungs 1 and 2 (2026-12-29)
@@ -641,7 +642,7 @@ New gold table:
 - **Open items:** timed Rung 2 runs wait for the Mac on power. The three layers are still three
   commands. Silver spill (Phase 6). Zone file link not checked on the TLC page.
 - **Next actions:**
-  - [ ] Owner: plug the Mac in for the timed Rung 2 runs (bronze, silver, gold)
+  - [x] Owner: plug the Mac in for the timed Rung 2 runs (bronze, silver, gold) (step 5.2)
   - [x] Owner: go / no-go for Phase 5 (go given in chat 2026-12-29)
 
 ### Step 5.1: One-command pipeline (2026-12-29)
@@ -659,5 +660,27 @@ New gold table:
 - **Open items:** the benchmark (this also covers the timed Rung 2 runs from Phase 2).
 - **Next actions:**
   - [x] Owner: approve or reject D-29 (approved in chat 2026-12-29)
-  - [ ] Owner: plug the Mac in; then `caffeinate -i python scripts/bench_incremental.py`
-  - [ ] Write the results into `docs/05_pipeline.md`, D-20, D-24, D-28 and D-29; close Phase 5
+  - [x] Owner: plug the Mac in; then `caffeinate -i python scripts/bench_incremental.py`
+  - [x] Write the results into `docs/05_pipeline.md`, D-20, D-24, D-28 and D-29; close Phase 5 (step 5.2)
+
+### Step 5.2: Incremental vs full benchmark (2026-12-29)
+- **Built:** default `DRIVER_MEMORY` 4g -> 14g; `bench_incremental.py` sets config L itself;
+  tests keep 4g. D-29 approved by the owner in chat.
+- **Files:** `src/common/config.py`, `scripts/bench_incremental.py`, `tests/conftest.py`,
+  `benchmarks/results.csv`, `docs/05_pipeline.md`, `docs/02_bronze.md`, `docs/decisions.md`,
+  `docs/execution.md`, `docs/callgraph/*`, `README.md`.
+- **Commit:** "Phase 5 (part 2): incremental vs full benchmark on Rung 2" (see `git log`).
+- **Key numbers (real runs, owner's Mac, on power, config L, medians of 3, none dropped):**
+  - Full build of Rung 2 (98,778,816 rows): 295.275 s, spread 5.7%.
+  - One new month (24,827,193 rows): 76.331 s, spread 15.5%, so marked noisy. 3.9x faster.
+  - Per layer, full: bronze 84.748 s, silver 178.955 s, gold 30.783 s.
+  - 43 tests pass; `ruff` clean; call graph 23 files, 81 functions, 124 edges.
+- **Problems and fixes:**
+  - First attempt (`20261229-165814`) ran out of memory with 10 threads and 4 GB. Its 4 "base
+    build" rows stay in results.csv and are not used as a benchmark.
+  - The charger was not connected on the first tries; the script refused to run, as intended.
+- **Open items:** 4 GB was faster than 14 GB in the only like-for-like pair (165.215 s against
+  283.791 s, 1 run each, conditions not equal). Spill with 14 GB not measured.
+- **Next actions:**
+  - [ ] Owner: go / no-go for Phase 6 (benchmarks: S/M/L, sort before write, partitioning, codec)
+  - [ ] Owner: go / no-go for Rung 3 (D-18)
