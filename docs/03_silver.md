@@ -41,14 +41,14 @@ One clean trip table for yellow and FHVHV, built from bronze. Run on Rungs 1 and
 | Size | bronze 3,880,325,635 bytes -> trips 4,308,963,483 bytes (1.11x), 72 files |
 | Spill to disk | 11,931,877,696 bytes (Spark event log, 4 GB driver memory) |
 
-- A reloaded month was tested on tiny files only, not on the real data.
+- Reloading a month was later run on real data too (yellow 2026-02, see `docs/04_gold.md`).
 
 ## For Phase 4 (gold)
 - Negative fares are still in `trips`. Each gold table must say whether it counts them.
 - FHVHV has no total amount from TLC, so `total_amount` is NULL there. `fare_amount` is the
   metered fare for yellow and the base passenger fare for FHVHV: similar, not identical.
 - A rebuilt silver month rewrites its partition, so a stream from silver would skip it the same
-  way. Gold needs its own plan.
+  way. Gold recalculates changed months instead (D-28).
 
 ## Interview bullets
 - **Decision:** Stream new months, and compare bronze and silver load times per month to find

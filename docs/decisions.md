@@ -12,7 +12,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-05 | 2026-11-28 | Decided (cloud part superseded by D-16) | Develop/test locally, then scale on cloud with a scale ladder | D-03, D-04 |
 | D-06 | 2026-11-28 | Decided | Open-source Delta Lake + Spark, portable across Azure services | D-02, D-09 |
 | D-07 | 2026-11-28 | Decided | Partition by `year_month`, not by day | D-02 |
-| D-08 | 2026-11-28 | Decided | Structured Streaming with `trigger(availableNow=True)` for incremental runs | D-02 |
+| D-08 | 2026-11-28 | Decided (gold excepted by D-28) | Structured Streaming with `trigger(availableNow=True)` for incremental runs | D-02 |
 | D-09 | 2026-11-28 | Decided | Pin Spark 4.0.1 + Delta 4.0.0 for local development | D-06 |
 | D-10 | 2026-11-28 | Decided | Scope = Yellow + FHVHV; nested scale ladder ending at 2026-09 (Rung 4 = 1.07B rows) | D-01, D-04, D-05 |
 | D-11 | 2026-11-28 | Decided | File list from a browser-saved TLC page snapshot; polite, sequential curl downloads | D-01 |
@@ -29,6 +29,10 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-22 | 2026-12-29 | Decided | Silver: impossible rows go to `rejected_trips` with a reason; unusual rows stay, flagged | D-02, D-21 |
 | D-23 | 2026-12-29 | Decided | Silver does not remove duplicates | D-21, D-22 |
 | D-24 | 2026-12-29 | Decided | Stream new months into silver; find reloaded months by load time and rebuild only those | D-08, D-20 |
+| D-25 | 2026-12-29 | Decided | Gold: `zone_hourly`, `route_monthly`, `daily_summary`, storing counts and sums only | D-02, D-21 |
+| D-26 | 2026-12-29 | Decided | Gold: money nets all rows; trips, miles and time skip negative-fare rows | D-22, D-23 |
+| D-27 | 2026-12-29 | Decided | Gold: leave out trips outside the file's month; label fares and tips plainly; add TLC zone names | D-01, D-22 |
+| D-28 | 2026-12-29 | Decided | Gold recalculates changed months in batch (exception to D-08) | D-08, D-24 |
 
 ---
 
@@ -149,6 +153,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Actual measured effect:** not measured yet (Phase 5 incremental vs full benchmark).
 - **Evidence:** not measured yet.
 - **Related decisions:** D-02.
+  - 2026-12-29: silver to gold does not stream (D-28). Bronze to silver still does.
 
 ## D-09: Pin Spark 4.0.1 + Delta 4.0.0 for local development
 - **Date / status:** 2026-11-28 / Decided (owner approved in chat 2026-12-05)
@@ -397,5 +402,62 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Trade-offs accepted:** More code than a plain stream, and a per-month check on every run that reads one column of bronze and silver. Gold will need the same idea.
 - **Expected effect:** Run cost follows new and changed months, plus the check.
 - **Actual measured effect:** 2026-12-29: re-run with nothing new 9.657 s against 154.048 s for the full build (1 run each, on battery, not D-17 benchmarks). Month rebuild tested on tiny files only.
+  - 2026-12-29: rebuild run on real data (yellow 2026-02, in a throwaway copy of the lake): 1 month rebuilt, 293 checksums still equal to bronze (run_id `bbb94493fd18`).
 - **Evidence:** `tests/test_silver.py`, results.csv run_ids `2ed08dd2e64e`, `f12c5ea15fd6`.
 - **Related decisions:** D-08, D-20.
+
+## D-25: Three gold tables of counts and sums
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** Gold should answer demand, route and trend questions without reading 136M+ trips.
+- **Options considered:**
+  - One table at the finest detail (date, hour, both zones): not chosen, far more rows, and most questions need only part of it.
+  - Store averages: not chosen, averages cannot be combined correctly across days or zones.
+- **Decision:** `zone_hourly` (dataset, date, hour, pickup zone), `route_monthly` (dataset, month, both zones), `daily_summary` (dataset, date). Same measures in each. Partitioned by dataset and `year_month`, like silver.
+- **Factors:** Small, and any average can be worked out from the sums.
+- **Trade-offs accepted:** No medians or percentiles. `daily_summary` has very small files.
+- **Expected effect:** Questions read a few MB instead of the silver table.
+- **Actual measured effect:** 2026-12-29, Rungs 1+2: 1,752,075 / 578,475 / 391 rows, 73,393,806 bytes in total. Query speed not measured (Phase 6).
+- **Evidence:** `src/gold/build.py`, `scripts/verify_gold.py`, `docs/04_gold.md`.
+- **Related decisions:** D-02, D-21.
+
+## D-26: Money nets all rows, trips skip negative fares
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** Silver keeps negative fares (D-22). Of 290,886 negative yellow fares, 182,820 have an exact opposite charge with the same vendor, times and zones, so they look like reversals.
+- **Options considered:**
+  - Drop negative rows: not chosen, the original charge would stay in the totals.
+  - Remove matched pairs in silver: not chosen, 37% of the negative rows have no match, and it needs a shuffle.
+- **Decision:** Money sums use every row. `trip_count`, miles and time use only rows without a negative fare. `negative_fare_rows` counts the rest.
+- **Factors:** A charge and its reversal give 0 money and one trip.
+- **Trade-offs accepted:** 45,406 FHVHV trips with a negative fare are not counted as trips, though 21,092 of them have driver pay and may be real (0.04% of FHVHV). A fully reversed trip still counts as a trip.
+- **Expected effect:** Trip counts are not inflated by reversals.
+- **Actual measured effect:** 2026-12-29: 351 totals equal to silver under this rule.
+- **Evidence:** `tests/test_gold.py`, `scripts/verify_gold.py`. The pair count came from a one-off query on silver, not a script in the repo.
+- **Related decisions:** D-22, D-23.
+
+## D-27: Gold dates, labels and zone names
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** `year_month` is the file's month, so a stray trip could give one date two rows. Fares and tips also mean different things per dataset.
+- **Options considered:**
+  - Keep stray trips and let queries add up the rows: not chosen, easy to get wrong.
+  - Partition gold by pickup month: not chosen, one changed file could then touch several gold months.
+- **Decision:** Leave out trips flagged `is_outside_file_month`. Name the tip column `recorded_tip_sum`. Never add yellow and FHVHV fares together. Join names from TLC's `taxi_zone_lookup.csv` by zone ID.
+- **Factors:** One row per date; honest labels.
+- **Trade-offs accepted:** 548 yellow trips are missing from gold. The zone file is a fixed copy and must be refreshed by hand if TLC changes it.
+- **Expected effect:** Unique keys.
+- **Actual measured effect:** 2026-12-29: 0 repeated keys, 0 zones without a name.
+- **Evidence:** `scripts/verify_gold.py`; `docs/data/taxi_zone_lookup.csv` (265 zones, sha256 `1a99e105092230f8620f301edcca7f80d3080642ff404d28ed957d3fa222c8ed`, from `https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv`, the host TLC uses for its trip files; the link itself was not checked on the TLC page (unverified)).
+- **Related decisions:** D-01, D-22.
+
+## D-28: Gold recalculates changed months in batch
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** D-08 chose streaming between Delta tables. A rebuilt silver month (D-24) is a rewrite, which a stream stops on or skips. This entry is an exception to D-08 for silver to gold only.
+- **Options considered:**
+  - Stream from silver plus rebuilds, as in D-24: not chosen, sums would need a merge for new rows and a rebuild for changed ones; two code paths for tables this small.
+  - Recalculate everything each run: not chosen, cost grows with total data.
+- **Decision:** Per table and dataset, compare each month's load time with silver and overwrite only the months that differ. Then the rows covered must equal silver's. `--force` recalculates everything, e.g. after a code change.
+- **Factors:** One simple code path; safe to re-run after a crash.
+- **Trade-offs accepted:** A small change recalculates its whole month. A change in silver's code without a bronze reload is not noticed (use `--force`).
+- **Expected effect:** Run cost follows changed months.
+- **Actual measured effect:** 2026-12-29 (1 run each, on battery, not D-17 benchmarks): all 13 months 27.912 s; one reloaded month 12.321 s; nothing new 6.116 s.
+- **Evidence:** `tests/test_gold.py`; results.csv run_ids `7d12b9656a93`, `618b549016ea`, `8611ec528efd`.
+- **Related decisions:** D-08, D-24.

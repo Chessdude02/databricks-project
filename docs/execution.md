@@ -27,6 +27,8 @@ All commands run from the repo root with the venv active.
 | Load bronze (new or changed files only) | `python -m src.bronze.ingest [--datasets yellow fhvhv green] [--force] [--notes "..."]` (default: yellow fhvhv) | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Count data problems in bronze (read-only) | `python scripts/profile_bronze.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Build silver (new and reloaded months only) | `python -m src.silver.build [--notes "..."]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
+| Build gold (changed months only) | `python -m src.gold.build [--force] [--notes "..."]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
+| Compare gold with silver: totals, keys, zone names | `python scripts/verify_gold.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare silver with bronze, column by column | `python scripts/verify_silver.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Full pipeline | not built yet (Phase 5: `src/orchestration/run_pipeline.py`) | not built yet | - |
@@ -52,7 +54,9 @@ src/
   silver/
     mapping.py        # bronze -> shared silver columns, reject rules, flags
     build.py          # stream new months, rebuild reloaded ones, check counts
-  gold/ orchestration/   # empty, filled in Phases 4-5
+  gold/
+    build.py          # three summary tables; recalculates changed months, checks coverage
+  orchestration/      # empty, filled in Phase 5
 scripts/
   gen_callgraph.py       # pyan3 -> docs/callgraph/callgraph.{dot,md}
   tlc_inventory.py       # footers of every file in scope -> docs/data/tlc_inventory*.csv, tlc_schemas.csv
@@ -62,8 +66,9 @@ scripts/
   verify_bronze.py       # raw vs bronze values, column by column, with pyarrow
   profile_bronze.py      # data problems per month -> docs/data/bronze_profile.csv
   verify_silver.py       # bronze vs silver checksums per month and column
+  verify_gold.py         # silver vs gold totals, unique keys, zone names
   azure_prices.py        # Azure Retail Prices API -> docs/data/azure_prices_<date>.csv
-sql/                  # empty, Spark SQL for gold (Phase 4) and benchmarks (Phase 6)
+sql/                  # empty, Spark SQL for benchmarks (Phase 6); gold's SQL is in src/gold/build.py
 infra/                # Azure scripts from Phase 1; not used under D-16 (local only)
   phase1_check.sh       # read-only: offer type, quotas, regions, providers, VM sizes
   config.env.example    # RG, region, storage account name (copy to git-ignored config.env)
@@ -75,7 +80,7 @@ infra/                # Azure scripts from Phase 1; not used under D-16 (local o
   settings.json       # .venv interpreter, pytest, ruff format on save, 100-char ruler
 tests/                # pytest, local Spark
 benchmarks/results.csv  # append-only run log
-lake/                 # git-ignored: Delta tables (bronze/, silver/) and checkpoints/
+lake/                 # git-ignored: Delta tables (bronze/, silver/, gold/) and checkpoints/
 data/                 # git-ignored: raw/ parquet downloads, saved TLC page HTML
 docs/
   decisions.md        # decision log
@@ -87,11 +92,12 @@ docs/
   01_environment.md   # Azure options, prices, cost plan, budget alert steps
   02_bronze.md        # bronze: what it does, results, notes for silver
   03_silver.md        # silver: what it does, bronze profile, results, notes for gold
+  04_gold.md          # gold: tables, how to read them, results
 ```
 
 ## 3. End-to-end flow
 
-Phase 0 tooling, bronze and silver exist. Gold is not built yet.
+Phase 0 tooling, bronze, silver and gold exist. One command for the whole pipeline is not built yet.
 
 ```mermaid
 flowchart LR
@@ -114,11 +120,15 @@ flowchart LR
     TRIPS -->|silver.build -> log_run| CSV
     TRIPS -->|verify_silver.py| VALS[trips + rejected = bronze]
     REJ --> VALS
+    TRIPS -->|gold.build: recalculate changed months| GOLD[lake/gold/zone_hourly<br/>route_monthly<br/>daily_summary]
+    ZONES[docs/data/taxi_zone_lookup.csv] -->|zone names| GOLD
+    GOLD -->|gold.build -> log_run| CSV
+    GOLD -->|verify_gold.py| VALG[gold totals = silver]
 ```
 
 ## 4. Single-run walkthrough
 
-Bronze, then silver (gold not built yet). `python -m src.bronze.ingest`:
+Bronze, then silver, then gold; three separate commands for now. `python -m src.bronze.ingest`:
 
 1. List `RAW_ROOT/<dataset>/*.parquet`; the month comes from the file name.
 2. Read the manifest; keep files that are new or whose size changed (`--force` keeps all).
@@ -141,13 +151,21 @@ Bronze, then silver (gold not built yet). `python -m src.bronze.ingest`:
 4. Stop unless trips + rejected = bronze for every month.
 5. Append one row to `benchmarks/results.csv`.
 
+`python -m src.gold.build`, per dataset, then per table:
+
+1. Read row count and load time per month from silver (without trips outside the file's month).
+2. Pick the months whose load time in gold differs (`--force` picks all).
+3. Group those months, add zone names, overwrite those partitions, one file each.
+4. Stop unless every month covers as many rows as silver.
+5. Append one row to `benchmarks/results.csv` for the whole run.
+
 The Phase 0 data run is described in `docs/00_data_feasibility.md`.
 
 ## 5. Call graph
 
 - Auto-generated: [`docs/callgraph/callgraph.md`](callgraph/callgraph.md) (Mermaid) and
   `docs/callgraph/callgraph.dot` (raw pyan3 output). Scans `src/` and `scripts/`, not `tests/`.
-  Last run: 19 files, 66 functions, 92 edges.
+  Last run: 21 files, 74 functions, 111 edges.
 - Known limits (pyan3 is static analysis): it misses calls through variables/callbacks; it
   shows a nested function definition as an edge (`http_range_fetcher -> fetch`); and it
   wrongly shows `phase0_sample_check.main.count_all -> get_spark` (it confuses the `spark`
@@ -160,6 +178,8 @@ Main call chains (hand-written):
 - `phase0_sample_check.main` -> `get_spark` -> per file count vs footer -> `timed_runs(count_all)` -> `log_run` x3 -> drift probe -> `_cause` on errors.
 - `ingest.main` -> `get_spark` -> `run_bronze` -> `list_raw_files` + `loaded_sizes` -> per file `ingest_file` -> `schema_signature` + `plan_columns` -> `check_whole_numbers` -> Delta write -> count check -> manifest; then `log_run`.
 - `silver.build.main` -> `get_spark` -> `run_silver` -> per dataset `build_dataset` -> `month_state` / `silver_state` -> `stream_new_months` -> `write_batch` -> `split(to_silver(...))` -> Delta append; then `rebuild_month` for reloaded months; count check; then `log_run`.
+- `gold.build.main` -> `get_spark` -> `run_gold` -> `month_state` (silver) -> per table `build_table` -> `gold_state` -> `aggregate` -> `gold_input` + `add_zone_names` -> Delta write -> coverage check; then `log_run`.
+- `verify_gold.main` -> plain SQL totals on silver vs each gold table; exit code 1 on any problem.
 - `verify_silver.main` -> per dataset `checksums` (bronze, silver + rejected); exit code 1 on any difference.
 - `verify_bronze.main` -> `list_raw_files` -> per file and column `column_stats` (raw, bronze) -> `same`; exit code 1 on any difference.
 - `timed_runs` -> runs `fn` N times -> `log_run` per run -> `compute_cost` + `_append`; returns `median_runtime`.
@@ -192,6 +212,8 @@ Main call chains (hand-written):
 | `stream_new_months` | src/silver/build.py | Appends bronze rows not seen before to both silver tables | Spark, `LakePaths`, dataset | - |
 | `rebuild_month` | src/silver/build.py | Replaces one dataset + month in both silver tables | Spark, `LakePaths`, dataset, month | - |
 | `build_dataset` | src/silver/build.py | Stream, rebuild, count check | Spark, `LakePaths`, dataset | (rows in, trips, months rebuilt) |
+| `aggregate` | src/gold/build.py | One gold table's rows: keys, zone names, measures | Spark, silver trips, table name | DataFrame |
+| `build_table` | src/gold/build.py | Recalculates out-of-date months of one table and dataset, checks coverage | Spark, `LakePaths`, table, dataset, silver months, force | months updated |
 | `checksums` | scripts/verify_silver.py | Row count and sum of value hashes per month and column | DataFrame, columns | dict |
 | `column_stats` / `same` | scripts/verify_bronze.py | Counts, min, max, sum (text: count per value); compares with 1e-9 relative tolerance for floats | pyarrow column | tuple / bool |
 
@@ -206,6 +228,9 @@ Tables built so far (under `LAKE_ROOT`):
 | `bronze/_ingest_manifest` | file load (dataset, year_month, file_name, size_bytes, num_rows, ingested_at); latest row per dataset + month counts | none | `ingest_file`, after the count check |
 | `silver/trips` | accepted trip, yellow and fhvhv, shared columns (no unique key) | `dataset`, `year_month` (file's month) | `write_batch`, `rebuild_month` |
 | `silver/rejected_trips` | impossible trip + `reject_reason` | `dataset`, `year_month` | same |
+| `gold/zone_hourly` | dataset + pickup_date + pickup_hour + pickup_location_id | `dataset`, `year_month` | `build_table` |
+| `gold/route_monthly` | dataset + year_month + pickup_location_id + dropoff_location_id | `dataset`, `year_month` | `build_table` |
+| `gold/daily_summary` | dataset + pickup_date | `dataset`, `year_month` | `build_table` |
 
 - Timestamps stay `TIMESTAMP_NTZ` (no time zone), as in the TLC files.
 - Checkpoints: `checkpoints/silver_yellow`, `checkpoints/silver_fhvhv` (one stream per dataset, D-08).
@@ -216,6 +241,8 @@ Phase 0 data files (built):
 |------|---------|-------------|
 | `docs/data/tlc_page_links_2026-11-28.txt` | `parse_parquet_links` on the owner's browser-saved page | link (603); header has the saved page's size + sha256 |
 | `data/tlc_page_snapshot_2026-11-28.html` (git-ignored) | owner, browser "Save page as" | - (kept out of git: embeds the site's public monitoring key) |
+| `docs/data/bronze_profile.csv` | profile_bronze.py | dataset x month x check |
+| `docs/data/taxi_zone_lookup.csv` | downloaded from TLC's file host 2026-12-29 (D-27) | taxi zone (265) |
 | `docs/data/tlc_inventory.csv` | tlc_inventory.py | file (dataset, year_month, url, size, rows, row groups, columns) |
 | `docs/data/tlc_schemas.csv` | tlc_inventory.py | file x column (position, name, arrow type) |
 | `docs/data/tlc_inventory_failures.csv` | tlc_inventory.py | failed file (empty on 2026-11-28) |
@@ -242,6 +269,8 @@ Phase 0 data files (built):
 | A loaded month is reloaded (changed file or `--force`) | partition rewritten in Delta | Only that month is replaced | Nothing to do: the next silver run rebuilds that month (D-24, tested on tiny files) |
 | Silver job dies between its two tables | one table has the batch, the other not | Next run retries the batch; Delta skips the part already written (tested) | Re-run |
 | Silver rows lost or doubled | `RuntimeError: ... bronze X rows, silver Y trips + Z rejected` | Stops, no results.csv row | Find the cause; then delete `lake/silver` **and** `lake/checkpoints/silver_*` together and re-run |
+| Gold rows lost or doubled | `RuntimeError: ... covers X rows, silver has Y` | Stops, no results.csv row | `python -m src.gold.build --force` |
+| Silver or gold code changed, data not reloaded | gold looks up to date but is not | Not noticed | `python -m src.gold.build --force` |
 | Only the silver checkpoint is deleted | same `RuntimeError` or skipped batches (not tested) | - | Delete tables and checkpoints together, never one alone |
 | Cloud run logged without prices | `ValueError` from `compute_cost` | Refuses to log a fake $0 | Set `VM_PRICE_PER_HOUR` / `DBU_PRICE_PER_HOUR`, or pass a Cost Management number |
 | Price API blocked or changed | HTTP error / 0 items for a group | `azure_prices.py` raises on HTTP error; empty groups print `0 items` | Check `prices.azure.com` is allowed; re-run |
@@ -285,7 +314,12 @@ New dataset in bronze:
    then checks it against every file schema in `docs/data/tlc_schemas.csv` (update its file count).
 3. Download files, run `python -m src.bronze.ingest --datasets <name>`, then `verify_bronze.py`.
 
-Gold table: not built yet (Phase 4).
+New gold table:
+1. Add its name and key columns to `TABLES` in `src/gold/build.py` (new measures go in `MEASURES`,
+   for all tables).
+2. Add its key to `KEYS` in `scripts/verify_gold.py`; new measures go in `EXPECTED`.
+3. Run `python -m src.gold.build` (add `--force` if measures changed), then `verify_gold.py`.
+   `test_gold.py` counts rows over all tables; update those numbers.
 
 ## 11. Execution log
 
@@ -569,4 +603,28 @@ Gold table: not built yet (Phase 4).
   real data. Spill cause not confirmed (Phase 6). Reason for yellow near-duplicates not checked.
 - **Next actions:**
   - [ ] Owner: plug the Mac in for the timed Rung 2 loads (bronze and silver)
-  - [ ] Owner: go / no-go for Phase 4 (gold)
+  - [x] Owner: go / no-go for Phase 4 (gold) (go given in chat 2026-12-29)
+
+### Step 4.1: Gold on Rungs 1 and 2 (2026-12-29)
+- **Built:** `src/gold/build.py`, `scripts/verify_gold.py`, 4 tests, `docs/04_gold.md`,
+  `docs/data/taxi_zone_lookup.csv`. D-25..D-28 approved by the owner in chat, logged as Decided.
+- **Files:** above, plus `benchmarks/results.csv`, `docs/03_silver.md`, `docs/decisions.md`,
+  `docs/execution.md`, `docs/callgraph/*`, `README.md`.
+- **Commit:** "Phase 4: gold tables on Rungs 1 and 2" (see `git log`).
+- **Key numbers (real runs, owner's Mac):**
+  - 136,364,498 silver rows in (548 outside their file's month left out), 2,330,941 gold rows out.
+  - 351 totals compared with silver, 0 problems; 0 repeated keys; 0 zones without a name.
+  - Build 27.912 s (`7d12b9656a93`); nothing new 6.116 s (`8611ec528efd`). One run each, on
+    battery: not benchmarks.
+  - 73,393,806 bytes in 39 files.
+  - Reload of real month yellow 2026-02 in a throwaway copy of the lake: bronze 8.678 s, silver
+    18.725 s, gold 12.321 s; only that month rebuilt; silver checksums and gold totals match.
+  - 40 tests pass; `ruff` clean; call graph 21 files, 74 functions, 111 edges.
+- **Problems and fixes:**
+  - The first build wrote 221 small files; rows are now grouped by partition before the write.
+  - `verify_gold.py` first used a relative Delta path inside SQL, which Spark rejects; it now uses a view.
+- **Open items:** timed Rung 2 runs wait for the Mac on power. The three layers are still three
+  commands. Silver spill (Phase 6). Zone file link not checked on the TLC page.
+- **Next actions:**
+  - [ ] Owner: plug the Mac in for the timed Rung 2 runs (bronze, silver, gold)
+  - [ ] Owner: go / no-go for Phase 5 (one-command pipeline, incremental vs full)
