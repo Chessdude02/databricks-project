@@ -285,6 +285,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Evidence:** not measured yet (Phase 6, `benchmarks/results.csv`).
 - **Benchmark noise rules (part of this decision):** laptop on power, other apps closed, the same power mode for every run, 2 minutes pause between runs, first run dropped if it is a cold-cache outlier (and said so). If the spread between runs is above ~15%, the result is marked "noisy".
 - **Related decisions:** D-16, D-18.
+  - 2026-12-29: owner reported 24 GB RAM, 1 TB disk (owner-reported, unverified). Planned Spark memory (`spark.driver.memory`; in local mode the driver does all the work): S 4g, M 8g, L 14g, leaving ~10 GB for macOS. Core counts per config wait for the P/E core numbers.
 
 ## D-18: Local scale target: Rung 3 required, Rung 4 if the Mac allows
 - **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
@@ -299,3 +300,4 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Actual measured effect:** not measured yet.
 - **Evidence:** `docs/00_data_feasibility.md` (rung sizes from footers).
 - **Related decisions:** D-10, D-16.
+  - 2026-12-29: with 24 GB RAM and 1 TB disk (owner-reported, unverified), Rung 4 is planned, not optional. Still ask before each rung; drop back to Rung 3 if Rung 2 shows heavy spill or the Delta copies are far larger than expected.
