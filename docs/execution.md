@@ -341,3 +341,16 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
 - **Next actions:**
   - [ ] Owner: open the folder in VS Code, accept "Install recommended extensions"
   - [ ] Owner: run the Mac setup (section 7 of `docs/01_environment.md`), paste `pytest` output
+
+### Step 1.4: Mac set-up verified (2026-12-29)
+- **Built:** nothing. Owner installed Homebrew, OpenJDK 21.0.13.1, Python 3.13.18 and git
+  2.98.0 (versions from the owner's Homebrew output), set `JAVA_HOME` in `~/.zshrc`,
+  cloned the repo to `~/projects/databricks-project` (moved out of a folder with a space
+  in its name, which Spark paths handle badly), created `.venv` and installed `requirements.txt`.
+- **Key numbers (real run, owner's Mac, owner-reported):** `python -m pytest -q` -> 15 passed.
+- **Open items:** Rung 1 not yet re-run on the Mac; VS Code extensions not yet confirmed.
+- **Next actions:**
+  - [x] Owner: Mac setup, `pytest` passes
+  - [ ] Owner: `code .`, install recommended extensions
+  - [ ] Owner: re-run Rung 1 on the Mac (`download_sample.py`, `phase0_sample_check.py`), paste output
+  - [ ] Owner: go / no-go for Phase 2 (bronze)
