@@ -489,3 +489,24 @@ Gold table: not built yet (Phase 4).
 - **Next actions:**
   - [ ] Owner: plug the Mac in; then 3 timed Rung 2 loads with 2-minute pauses
   - [ ] Owner: go / no-go for Phase 3 (silver)
+
+### Checkpoint: resume here (2026-12-29)
+- **State:** Phase 2 (bronze) built, tested and approved. Rungs 1 and 2 are loaded in `lake/` on
+  the owner's Mac. All decisions D-01..D-20 are approved or superseded; none is waiting.
+- **Only on the Mac (git-ignored):** `data/raw/` (14 files, Rungs 1 and 2) and `lake/bronze/`.
+  If lost: `download_sample.py` for both rungs, then
+  `python -m src.bronze.ingest --datasets yellow fhvhv green`.
+- **Check before starting:** `git pull`, `. .venv/bin/activate`, `python -m pytest -q` (expect 27 passed).
+- **Two open items, owner picks the order:**
+  - [ ] Rung 2 benchmark. Needs: Mac on power, other apps closed. 3 loads of the 8 Rung 2 files
+        only, each into its own empty `LAKE_ROOT` outside `lake/`, 2-minute pauses, median and
+        spread reported (D-17). `RAW_ROOT` must point to a folder with only the Rung 2 files,
+        because `ingest` loads everything it finds.
+  - [ ] Phase 3 (silver). Not started; needs the owner's go.
+- **Silver must settle first (as Proposed decisions):**
+  - Trips with a pickup outside the file's month (Rung 1: 704, Rung 2: 54).
+  - What to do when a loaded bronze month is reloaded (expected to stop the stream; not tested).
+  - One shared table or one per dataset, and how yellow and FHVHV columns map (D-10).
+  - Duplicate rows: TLC gives no unique key; not checked yet.
+- **For Phase 6:** confirm the cause of the FHVHV write spill; compare Snappy with ZSTD.
+- **Not allowed without asking:** Rung 3 or Rung 4 (D-18).
