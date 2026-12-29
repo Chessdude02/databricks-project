@@ -24,8 +24,8 @@ All commands run from the repo root with the venv active.
 | Create storage (RG + ADLS Gen2 + containers) | n/a | `cp infra/config.env.example infra/config.env` (edit), then `bash infra/create_storage.sh` (dry run) / `--yes` | built, dry run only; not used under D-16 |
 | Teardown (delete everything, verify) | n/a | `bash infra/teardown.sh` | built, not run; not used under D-16 |
 | Cluster create / idle watchdog | n/a | not built; not needed under D-16 (local only) | - |
-| Load bronze (new or changed files only) | `python -m src.bronze.ingest [--datasets yellow fhvhv green] [--force] [--notes "..."]` (default: yellow fhvhv) | n/a | built, run 2026-12-29 (Rung 1) |
-| Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rung 1) |
+| Load bronze (new or changed files only) | `python -m src.bronze.ingest [--datasets yellow fhvhv green] [--force] [--notes "..."]` (default: yellow fhvhv) | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
+| Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Full pipeline | not built yet (Phase 5: `src/orchestration/run_pipeline.py`) | not built yet | - |
 
 Without `--page-file`, `tlc_inventory.py` fetches the TLC page itself; that currently fails
@@ -464,6 +464,28 @@ Gold table: not built yet (Phase 4).
 - **Open items:** only Rung 1 loaded; Rung 2 needs the owner's go (D-18). Handling of reloaded
   months in silver. 704 trips with a pickup outside the file's month.
 - **Next actions:**
-  - [ ] Owner: approve or reject D-19 and D-20
-  - [ ] Owner: go / no-go for Rung 2 (8 files, 98,778,816 rows, 2.28 GB raw)
+  - [x] Owner: approve or reject D-19 and D-20 (both approved in chat 2026-12-29)
+  - [x] Owner: go / no-go for Rung 2 (8 files, 98,778,816 rows, 2.28 GB raw) (go given in chat 2026-12-29)
+  - [ ] Owner: go / no-go for Phase 3 (silver) (carried to step 2.2)
+
+### Step 2.2: Rung 2 into bronze (2026-12-29)
+- **Built:** no code. Ran `python scripts/download_sample.py {yellow,fhvhv}:2026-0{1,2,3,4}`, then
+  `python -m src.bronze.ingest` (with `NODE_TYPE=mac-air-m5-24gb-on-battery`), then
+  `python scripts/verify_bronze.py`. D-19 and D-20 marked Decided (owner approved in chat).
+- **Files:** `benchmarks/results.csv`, `docs/decisions.md`, `docs/02_bronze.md`, `docs/execution.md`,
+  `README.md`.
+- **Commit:** "Phase 2: load Rung 2 into bronze; record D-19 and D-20 approval" (see `git log`).
+- **Key numbers (real runs, owner's Mac):**
+  - Download: 8 files, 2,280,687,750 bytes, all sizes match, no retries, 100.8 s (35 s of it pauses).
+  - 8 new files loaded, 5 skipped; 98,778,816 rows; bronze = footer for every file.
+  - 71.909 s, one run (`5e797f1ea993`), on battery and with the event log on: not a benchmark.
+  - Bronze size 2,926,720,920 bytes, 1.28x raw.
+  - Event log: 2,605 tasks, 0 failed; 6,153,505,470 bytes spilled to disk, all in FHVHV writes.
+  - All 283 columns of the 13 yellow/fhvhv files compared with raw, 0 different. 27 tests pass.
+- **How spill was measured:** Spark event log, switched on through a temporary `SPARK_CONF_DIR`
+  with `spark.eventLog.enabled true`; nothing in the repo turns it on.
+- **Problems and fixes:** the Mac was still on battery, so the 3 timed runs D-17 asks for were not done.
+- **Open items:** Rung 2 benchmark on power. Spill in FHVHV writes: cause not confirmed.
+- **Next actions:**
+  - [ ] Owner: plug the Mac in; then 3 timed Rung 2 loads with 2-minute pauses
   - [ ] Owner: go / no-go for Phase 3 (silver)

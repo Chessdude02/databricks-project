@@ -12,3 +12,4 @@ c6882770681b,2026-12-29T06:27:08+00:00,p0,count_raw_sample_per_file,38271350,382
 9d4534a9a8ae,2026-12-29T06:35:33+00:00,p2,bronze_ingest,38271350,38271350,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,37.305,0.0,local_free,6 files; yellow+fhvhv+green; driver 4g; Rung 1; repeat 2/3; empty lake
 9a379c3b9270,2026-12-29T06:36:14+00:00,p2,bronze_ingest,38271350,38271350,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,37.805,0.0,local_free,6 files; yellow+fhvhv+green; driver 4g; Rung 1; repeat 3/3; empty lake
 923643bd72a2,2026-12-29T06:36:20+00:00,p2,bronze_ingest,0,0,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,2.91,0.0,local_free,0 files; yellow+fhvhv+green; driver 4g; Rung 1; re-run with nothing new
+5e797f1ea993,2026-12-29T06:42:28+00:00,p2,bronze_ingest,98778816,98778816,local,mac-air-m5-24gb-on-battery,0,10,8,baseline,71.909,0.0,local_free,8 files; yellow+fhvhv; driver 4g; Rung 2 on top of Rung 1; single run; event log on

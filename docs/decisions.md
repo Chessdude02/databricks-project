@@ -23,8 +23,8 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-16 | 2026-12-29 | Decided | Compute: owner's MacBook Air M5 only, $0 cloud spend. Replaces D-13, D-14, D-15 and the cloud parts of D-03 and D-05 | D-03, D-04, D-05, D-13, D-14, D-15 |
 | D-17 | 2026-12-29 | Decided | "3 cluster configs" benchmark becomes 3 local Spark configs on one machine; README says plainly there is no multi-node cluster | D-16, D-18 |
 | D-18 | 2026-12-29 | Decided | Local scale target: Rung 3 (515M rows) required; Rung 4 (1.07B rows) only if the Mac's RAM and free disk allow; ask before each rung | D-10, D-16 |
-| D-19 | 2026-12-29 | Proposed | Bronze: one fixed schema per dataset, each file mapped from its own footer; unknown drift stops the load | D-02, D-06, D-10 |
-| D-20 | 2026-12-29 | Proposed | Bronze loads: batch per file, manifest table, one month replaced at a time | D-06, D-07, D-08 |
+| D-19 | 2026-12-29 | Decided | Bronze: one fixed schema per dataset, each file mapped from its own footer; unknown drift stops the load | D-02, D-06, D-10 |
+| D-20 | 2026-12-29 | Decided | Bronze loads: batch per file, manifest table, one month replaced at a time | D-06, D-07, D-08 |
 
 ---
 
@@ -305,9 +305,10 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-10, D-16.
   - 2026-12-29: with 24 GB RAM and 1 TB disk (owner-reported, unverified), Rung 4 is planned, not optional. Still ask before each rung; drop back to Rung 3 if Rung 2 shows heavy spill or the Delta copies are far larger than expected.
   - 2026-12-29: Rung 1 re-run on the Mac: 6 files, 38,271,350 rows, Spark count = footer count for every file (results.csv run_ids `38a01131f145`, `c6882770681b`, `6a04f15d4e17`; execution log step 1.5). Read from the system: 24 GB RAM, 839 GiB free disk. Delta copy sizes still not measured.
+  - 2026-12-29: Rung 2 loaded into bronze: 8 files, 98,778,816 rows, bronze 2,926,720,920 bytes = 1.28x raw. Spill to disk: 6,153,505,470 bytes, all in the 4 FHVHV file writes (about 1.4-1.6 GB each); yellow did not spill. Files load one at a time, so spill per file is not expected to grow with the rung (expectation). Silver and gold sizes and spill not measured, so the Rung 4 call stays open. Evidence: run_id `5e797f1ea993`, execution log step 2.2.
 
 ## D-19: Bronze uses one fixed schema per dataset and stops on unknown drift
-- **Date / status:** 2026-12-29 / Proposed (built and run on Rung 1; needs owner approval)
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
 - **Context:** TLC files change types, names (case only) and column lists. Phase 0 showed that reading them together either fails (`mergeSchema`) or silently drops columns (no `mergeSchema`).
 - **Options considered:**
   - Spark/Delta `mergeSchema`: not chosen, fails on BIGINT vs INT and DOUBLE vs BIGINT.
@@ -318,11 +319,12 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Trade-offs accepted:** A new TLC column stops the load until someone edits the schema. `bigint` IDs are wider than TLC's newer `int32`.
 - **Expected effect:** All Rung 2-4 files load without schema work (their footers already fit).
 - **Actual measured effect:** 2026-12-29: 6 files with 6 different schemas loaded; 123 columns compared with raw, 0 different.
+  - 2026-12-29: 8 Rung 2 files loaded with no schema changes; 180 more columns compared, 0 different.
 - **Evidence:** `tests/test_bronze_schemas.py`, `tests/test_bronze_ingest.py`, `scripts/verify_bronze.py`, `docs/02_bronze.md`.
 - **Related decisions:** D-02, D-06, D-10.
 
 ## D-20: Bronze loads file by file in batch, with a manifest, replacing one month at a time
-- **Date / status:** 2026-12-29 / Proposed (built and run on Rung 1; needs owner approval)
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
 - **Context:** Re-runs must not duplicate rows and should load only new files. D-06 already says we build our own file manifest. D-08 chooses streaming over hand-written bookkeeping, but for reads from Delta (bronze to silver onward). This entry covers only raw files to bronze.
 - **Options considered:**
   - Spark file-source streaming with a checkpoint: not chosen, one stream has one schema, and these files have many; it also ignores a file that TLC republishes under the same name.
@@ -332,5 +334,6 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Trade-offs accepted:** A file changed without a size change is missed (use `--force`). Files load one after another. Reloading a month is expected to stop a stream reading bronze (not tested), so silver needs a plan. `year_month` can differ from the pickup month.
 - **Expected effect:** Load time grows with new files, not with all files.
 - **Actual measured effect:** 2026-12-29: Rung 1 load median 37.564 s (3 runs); re-run with nothing new 2.910 s (1 run). On battery, not D-17 benchmarks.
+  - 2026-12-29: Rung 2 on top of Rung 1: 13 files found, only the 8 new ones loaded, 71.909 s (1 run, on battery; run_id `5e797f1ea993`).
 - **Evidence:** results.csv run_ids `4d1242637f35`, `9d4534a9a8ae`, `9a379c3b9270`, `923643bd72a2`; `tests/test_bronze_ingest.py` (re-run, reload, lost manifest, stream picks up only a new month).
 - **Related decisions:** D-06, D-07, D-08.

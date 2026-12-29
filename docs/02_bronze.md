@@ -1,7 +1,7 @@
 # Phase 2: Bronze
 
 Raw TLC parquet files go into one Delta table per dataset, with one fixed schema, partitioned
-by month. Run on the Rung 1 sample only (6 files, 38,271,350 rows). Nothing was scaled up yet.
+by month. Run on Rung 1 (6 files, 38,271,350 rows) and Rung 2 (8 files, 98,778,816 rows).
 
 ## What it does
 - One table per dataset: `yellow_trips`, `fhvhv_trips`. `green_trips` exists only to test drift
@@ -11,7 +11,7 @@ by month. Run on the Rung 1 sample only (6 files, 38,271,350 rows). Nothing was 
 - Keeps all rows and values as TLC published them. No cleaning; that is silver's job.
 - Adds 3 columns: `year_month` (from the file name), `_source_file`, `_ingested_at`.
 
-## Results (real runs, owner's Mac, 2026-12-29)
+## Rung 1 results (real runs, owner's Mac, 2026-12-29)
 
 | Check | Result |
 |---|---|
@@ -31,8 +31,26 @@ by month. Run on the Rung 1 sample only (6 files, 38,271,350 rows). Nothing was 
   fhvhv 2024-01 (19 row groups) took 11.8-12.4 s for 19.7M. Spark cannot split a row group, so
   that file is read by one core. (It is also the first file, so it includes warm-up.)
 
+## Rung 2 results (real run, owner's Mac, 2026-12-29)
+Yellow + FHVHV, 2026-01 to 2026-04, loaded on top of Rung 1.
+
+| Check | Result |
+|---|---|
+| Rows | bronze = parquet footer for all 8 files, 98,778,816 in total |
+| Values | 180 raw columns compared, 0 different; the older yellow/fhvhv months still match too |
+| Incremental | 13 files found, 8 loaded, 5 skipped |
+| Load time | 71.909 s, **one run, on battery: not a benchmark** (run_id `5e797f1ea993`) |
+| Size | raw 2,280,687,750 bytes -> bronze 2,926,720,920 bytes (1.28x) |
+| Spill to disk | 6,153,505,470 bytes, only in the 4 FHVHV writes; yellow none |
+
+- Spill is from Spark's event log, 4 GB driver memory, 10 threads. Peak memory per task was
+  about 235 MB. The likely cause is the sort by partition column that Spark adds before a
+  partitioned write (unverified). Every file is a single month, so that sort does no useful work.
+- **Still to do:** 3 runs into an empty lake, on power, with 2-minute pauses (D-17).
+
 ## For Phase 3 (silver)
-- 704 trips have a pickup outside their file's month (yellow 631, green 73, fhvhv 0).
+- Rung 2: 54 yellow trips have a pickup outside their file's month, fhvhv 0.
+- Rung 1: 704 trips have a pickup outside their file's month (yellow 631, green 73, fhvhv 0).
   `year_month` is the file's month, not the pickup month.
 - Reloading a month that was already loaded rewrites its partition. A stream reading bronze stops
   with an error when that happens (Delta's documented behaviour; not tested here). Silver needs
@@ -44,4 +62,4 @@ by month. Run on the Rung 1 sample only (6 files, 38,271,350 rows). Nothing was 
 - **Trade-off:** A new TLC column stops the load until someone adds it, instead of the pipeline
   accepting it by itself.
 - **Result:** 6 files with 6 different schemas loaded into 3 tables; 123 columns compared
-  against raw, 0 different; a re-run loads nothing.
+  against raw, 0 different; a re-run loads nothing. Rung 2 added 98,778,816 rows, also 0 different.
