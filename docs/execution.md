@@ -351,6 +351,8 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
 - **Open items:** Rung 1 not yet re-run on the Mac; VS Code extensions not yet confirmed.
 - **Next actions:**
   - [x] Owner: Mac setup, `pytest` passes
-  - [ ] Owner: `code .`, install recommended extensions
+  - [x] Owner: open in VS Code, install recommended extensions (2026-12-29 check script:
+        Java 21.0.13.1, Python 3.13.18 in `.venv`, pyspark 4.0.1, pyarrow 26.0.1, branch in
+        sync, 15 passed, all 7 extensions present; owner-reported)
   - [ ] Owner: re-run Rung 1 on the Mac (`download_sample.py`, `phase0_sample_check.py`), paste output
   - [ ] Owner: go / no-go for Phase 2 (bronze)
