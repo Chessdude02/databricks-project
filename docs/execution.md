@@ -24,6 +24,8 @@ All commands run from the repo root with the venv active.
 | Create storage (RG + ADLS Gen2 + containers) | n/a | `cp infra/config.env.example infra/config.env` (edit), then `bash infra/create_storage.sh` (dry run) / `--yes` | built, dry run only; not used under D-16 |
 | Teardown (delete everything, verify) | n/a | `bash infra/teardown.sh` | built, not run; not used under D-16 |
 | Cluster create / idle watchdog | n/a | not built; not needed under D-16 (local only) | - |
+| Load bronze (new or changed files only) | `python -m src.bronze.ingest [--datasets yellow fhvhv green] [--force] [--notes "..."]` (default: yellow fhvhv) | n/a | built, run 2026-12-29 (Rung 1) |
+| Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rung 1) |
 | Full pipeline | not built yet (Phase 5: `src/orchestration/run_pipeline.py`) | not built yet | - |
 
 Without `--page-file`, `tlc_inventory.py` fetches the TLC page itself; that currently fails
@@ -41,13 +43,17 @@ src/
     tlc_catalog.py    # parse TLC page links, read parquet footers via HTTP range requests
   benchmarks/
     log_run.py        # the ONLY writer of benchmarks/results.csv
-  bronze/ silver/ gold/ orchestration/   # empty, filled in Phases 2-5
+  bronze/
+    schemas.py        # target schema per dataset; maps one file's columns onto it
+    ingest.py         # raw parquet -> bronze Delta tables + manifest
+  silver/ gold/ orchestration/   # empty, filled in Phases 3-5
 scripts/
   gen_callgraph.py       # pyan3 -> docs/callgraph/callgraph.{dot,md}
   tlc_inventory.py       # footers of every file in scope -> docs/data/tlc_inventory*.csv, tlc_schemas.csv
   schema_drift.py        # tlc_schemas.csv -> docs/data/schema_drift_{columns,periods}.csv
   download_sample.py     # curl download, size-checked, into RAW_ROOT/<dataset>/
   phase0_sample_check.py # Spark count = footer check, timed count, drift probe
+  verify_bronze.py       # raw vs bronze values, column by column, with pyarrow
   azure_prices.py        # Azure Retail Prices API -> docs/data/azure_prices_<date>.csv
 sql/                  # empty, Spark SQL for gold (Phase 4) and benchmarks (Phase 6)
 infra/                # Azure scripts from Phase 1; not used under D-16 (local only)
@@ -61,6 +67,7 @@ infra/                # Azure scripts from Phase 1; not used under D-16 (local o
   settings.json       # .venv interpreter, pytest, ruff format on save, 100-char ruler
 tests/                # pytest, local Spark
 benchmarks/results.csv  # append-only run log
+lake/                 # git-ignored: Delta tables (bronze/ so far)
 data/                 # git-ignored: raw/ parquet downloads, saved TLC page HTML
 docs/
   decisions.md        # decision log
@@ -70,11 +77,12 @@ docs/
   00_environment.md   # local dev environment
   00_data_feasibility.md  # rows, sizes, drift, scope, storage estimate
   01_environment.md   # Azure options, prices, cost plan, budget alert steps
+  02_bronze.md        # bronze: what it does, results, notes for silver
 ```
 
 ## 3. End-to-end flow
 
-Only Phase 0 tooling exists. The pipeline itself (bronze -> silver -> gold) is not built yet.
+Phase 0 tooling and bronze exist. Silver and gold are not built yet.
 
 ```mermaid
 flowchart LR
@@ -85,18 +93,36 @@ flowchart LR
     INV -->|download_sample.py: curl + size check| RAW[data/raw/dataset/*.parquet]
     RAW -->|phase0_sample_check.py| CHECK[count = footer check<br/>phase0_drift_probe.txt]
     CHECK -->|timed_runs -> log_run| CSV[benchmarks/results.csv]
+    RAW -->|bronze.ingest: map columns, replace one month| BRONZE[lake/bronze/dataset_trips]
+    RAW -->|file name, size, rows| MAN[lake/bronze/_ingest_manifest]
+    MAN -->|skip files already loaded| BRONZE
+    BRONZE -->|bronze.ingest -> log_run| CSV
+    BRONZE -->|verify_bronze.py| VAL[raw values = bronze values]
+    RAW --> VAL
 ```
 
 ## 4. Single-run walkthrough
 
-not built yet (Phase 2+, written once a real pipeline run exists). The Phase 0 data run is
-described in `docs/00_data_feasibility.md`.
+Bronze only (silver and gold not built yet). `python -m src.bronze.ingest`:
+
+1. List `RAW_ROOT/<dataset>/*.parquet`; the month comes from the file name.
+2. Read the manifest; keep files that are new or whose size changed (`--force` keeps all).
+3. Per file, one at a time:
+   1. Read the footer, map its columns onto the bronze schema; stop on unknown drift.
+   2. If a whole-number column is stored as double, check that no value has a fraction.
+   3. Cast, add `_source_file`, `_ingested_at`, `year_month`; overwrite only that month's
+      partition (`replaceWhere`).
+   4. Count the partition; stop if it differs from the footer.
+   5. Append one row to the manifest.
+4. Append one row to `benchmarks/results.csv` (Spark start-up time not included).
+
+The Phase 0 data run is described in `docs/00_data_feasibility.md`.
 
 ## 5. Call graph
 
 - Auto-generated: [`docs/callgraph/callgraph.md`](callgraph/callgraph.md) (Mermaid) and
   `docs/callgraph/callgraph.dot` (raw pyan3 output). Scans `src/` and `scripts/`, not `tests/`.
-  Last run: 12 files, 40 functions, 36 edges.
+  Last run: 15 files, 51 functions, 58 edges.
 - Known limits (pyan3 is static analysis): it misses calls through variables/callbacks; it
   shows a nested function definition as an edge (`http_range_fetcher -> fetch`); and it
   wrongly shows `phase0_sample_check.main.count_all -> get_spark` (it confuses the `spark`
@@ -107,6 +133,8 @@ Main call chains (hand-written):
 - `schema_drift.main` -> `summarize` -> `_write`.
 - `download_sample.main` -> `load_inventory` -> per file (5 s apart) `download` -> curl -> size check; one retry after 60 s.
 - `phase0_sample_check.main` -> `get_spark` -> per file count vs footer -> `timed_runs(count_all)` -> `log_run` x3 -> drift probe -> `_cause` on errors.
+- `ingest.main` -> `get_spark` -> `run_bronze` -> `list_raw_files` + `loaded_sizes` -> per file `ingest_file` -> `schema_signature` + `plan_columns` -> `check_whole_numbers` -> Delta write -> count check -> manifest; then `log_run`.
+- `verify_bronze.main` -> `list_raw_files` -> per file and column `column_stats` (raw, bronze) -> `same`; exit code 1 on any difference.
 - `timed_runs` -> runs `fn` N times -> `log_run` per run -> `compute_cost` + `_append`; returns `median_runtime`.
 - `get_spark` -> `Config.from_env` (if no config passed) -> builder with Delta conf -> `configure_spark_with_delta_pip` (local only).
 
@@ -129,12 +157,24 @@ Main call chains (hand-written):
 | `query` / `filters` | scripts/azure_prices.py | Paged Retail Prices API query; OData filters for VMs, Databricks, HDInsight, Synapse, IPs, disks, ADLS | filter / region | price items |
 | `download` | scripts/download_sample.py | curl download to `.part`, require HTTP 200 and exact size, then rename | inventory row, raw root | local path |
 | `_cause` | scripts/phase0_sample_check.py | Pulls the real JVM error out of a Py4J exception | exception | short text |
+| `plan_columns` | src/bronze/schemas.py | Maps one file's columns onto the bronze schema; raises `SchemaDriftError` on unknown/missing columns or types that do not fit | dataset, (name, arrow type) list | list of `ColumnPlan` |
+| `check_whole_numbers` | src/bronze/ingest.py | Stops if a double headed for bigint has a fraction | DataFrame, plans, file name | - |
+| `ingest_file` | src/bronze/ingest.py | Loads one file into its partition, checks the count, writes the manifest row | Spark, `RawFile`, `LakePaths` | row count |
+| `run_bronze` | src/bronze/ingest.py | Loads all new or changed files | Spark, `Config`, datasets, force | (files, rows) |
+| `column_stats` / `same` | scripts/verify_bronze.py | Counts, min, max, sum (text: count per value); compares with 1e-9 relative tolerance for floats | pyarrow column | tuple / bool |
 
 ## 7. Data flow
 
-not built yet. Planned (Proposed decisions, not built): bronze/silver partitioned by
-`year_month` (D-07), streaming with checkpoints under `<lake_root>/checkpoints/` (D-08),
-scope Yellow + FHVHV (D-10).
+Tables built so far (under `LAKE_ROOT`):
+
+| Table | One row per | Partition | Written by |
+|-------|-------------|-----------|------------|
+| `bronze/yellow_trips`, `bronze/fhvhv_trips` | raw trip record, as published (no unique key; TLC gives none) | `year_month` = month in the file name (D-07) | `ingest_file`, one partition per file |
+| `bronze/green_trips` | same; drift test only, outside scope (D-10) | `year_month` | same |
+| `bronze/_ingest_manifest` | file load (dataset, year_month, file_name, size_bytes, num_rows, ingested_at); latest row per dataset + month counts | none | `ingest_file`, after the count check |
+
+- Timestamps stay `TIMESTAMP_NTZ` (no time zone), as in the TLC files.
+- Checkpoints: none yet. Streaming starts at silver (D-08).
 
 Phase 0 data files (built):
 
@@ -160,7 +200,12 @@ Phase 0 data files (built):
 | Server ignores Range header | `RuntimeError: expected 206 Partial Content` | File recorded in failures CSV, not silently skipped | Investigate that URL |
 | File is not parquet | `ValueError: bad trailing magic` | Recorded in failures CSV | Check the URL on the TLC page |
 | Spark count != footer count | `MISMATCH` line, exit | `phase0_sample_check.py` stops | Re-download the file, compare sizes |
-| Reading drifted files together | `CANNOT_MERGE_SCHEMAS`, or silent column loss + `PARQUET_COLUMN_DATA_TYPE_MISMATCH` on first real read | Only probed and recorded in Phase 0 | Phase 2 bronze must read per file and cast |
+| Reading drifted files together | `CANNOT_MERGE_SCHEMAS`, or silent column loss + `PARQUET_COLUMN_DATA_TYPE_MISMATCH` on first real read | Bronze reads each file alone and casts it (D-19) | - |
+| TLC adds, drops or retypes a column | `SchemaDriftError` naming the column | Stops before writing that file; files loaded earlier in the run stay | Look at the column, update `src/bronze/schemas.py` + tests, re-run |
+| Fraction in a whole-number column | `ValueError: fractional values in whole-number columns` | Stops before writing that file | Decide on the column type, re-run |
+| Bronze count != footer count | `RuntimeError: bronze has X, footer has Y` | Stops; no manifest row, but the bad partition stays in the table | Re-run: the file is loaded again and replaces the partition |
+| Job dies between data write and manifest write | file missing from manifest | Next run replaces the same partition, no duplicates (tested) | Re-run |
+| A loaded month is reloaded (changed file or `--force`) | partition rewritten in Delta | Only that month is replaced | A stream reading bronze is expected to stop on this (not tested); plan needed in Phase 3 |
 | Cloud run logged without prices | `ValueError` from `compute_cost` | Refuses to log a fake $0 | Set `VM_PRICE_PER_HOUR` / `DBU_PRICE_PER_HOUR`, or pass a Cost Management number |
 | Price API blocked or changed | HTTP error / 0 items for a group | `azure_prices.py` raises on HTTP error; empty groups print `0 items` | Check `prices.azure.com` is allowed; re-run |
 | Infra script run without config | "Missing infra/config.env" or "Set STORAGE_ACCOUNT" | Script exits before any Azure call | Copy and edit `infra/config.env.example` |
@@ -177,6 +222,7 @@ All read in `src/common/config.py` (`Config.from_env`).
 | `LAKE_ROOT` | `lake` | Root for bronze/silver/gold/checkpoints (`abfss://...` on Azure) |
 | `RAW_ROOT` | `data/raw` | Where `download_sample.py` saves and `phase0_sample_check.py` reads raw parquet |
 | `SPARK_MASTER` | `local[*]` | Spark master (local only) |
+| `DRIVER_MEMORY` | `4g` | `spark.driver.memory` (local only; the driver does all the work) |
 | `SHUFFLE_PARTITIONS` | `8` | `spark.sql.shuffle.partitions` |
 | `CLUSTER_CONFIG` | `local` | Label in results.csv |
 | `NODE_TYPE` | `local` | Label in results.csv |
@@ -196,8 +242,13 @@ Script constants (not env vars): `download_sample.py` `PAUSE_SECONDS=5`,
 
 ## 10. How to add a new dataset / gold table
 
-not built yet (written in Phases 2 and 4 once the patterns exist). For Phase 0 tooling only:
-a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py`.
+New dataset in bronze:
+1. Add its name to `_LINK_RE` in `src/common/tlc_catalog.py` (if missing) and refresh the inventory.
+2. Add its schema to `BRONZE_SCHEMAS` in `src/bronze/schemas.py`. `test_every_real_file_schema_maps`
+   then checks it against every file schema in `docs/data/tlc_schemas.csv` (update its file count).
+3. Download files, run `python -m src.bronze.ingest --datasets <name>`, then `verify_bronze.py`.
+
+Gold table: not built yet (Phase 4).
 
 ## 11. Execution log
 
@@ -387,4 +438,32 @@ a new TLC dataset name must be added to `_LINK_RE` in `src/common/tlc_catalog.py
     another machine changes them. The committed versions were kept.
 - **Open items:** put the Mac on power before any D-17 benchmark.
 - **Next actions:**
-  - [ ] Owner: go / no-go for Phase 2 (bronze)
+  - [x] Owner: go for Phase 2 (bronze) (given in chat 2026-12-29)
+
+### Step 2.1: Bronze on the Rung 1 sample (2026-12-29)
+- **Built:** `src/bronze/schemas.py`, `src/bronze/ingest.py`, `scripts/verify_bronze.py`, 12 tests,
+  `DRIVER_MEMORY` setting (default 4g; Spark's own default is 1g), `docs/02_bronze.md`, D-19 and
+  D-20 (Proposed). Owner gave the go for Phase 2 in chat.
+- **Files:** above, plus `src/common/config.py`, `src/common/spark.py`, `tests/test_bronze_*.py`,
+  `benchmarks/results.csv`, `docs/decisions.md`, `docs/execution.md`, `docs/callgraph/*`,
+  `docs/00_data_feasibility.md`, `README.md`.
+- **Commit:** "Phase 2: bronze ingest on the Rung 1 sample" (see `git log`).
+- **Key numbers (real runs, owner's Mac):**
+  - 6 files, 38,271,350 rows; bronze count = footer count for every file.
+  - 123 raw columns compared with bronze, 0 different.
+  - Load into an empty lake: 37.564 / 37.305 / 37.805 s, median 37.564 s (run_ids `4d1242637f35`,
+    `9d4534a9a8ae`, `9a379c3b9270`). Re-run with nothing new: 2.910 s (`923643bd72a2`).
+    On battery, no pauses: not D-17 benchmarks.
+  - Size: raw 766,736,688 bytes, bronze 967,483,860 bytes (1.26x).
+  - 27 tests pass; `ruff` clean; call graph 15 files, 51 functions, 58 edges.
+- **Problems and fixes:**
+  - Bronze is larger than raw (Snappy vs TLC's ZSTD/GZIP); the Phase 0 size assumption is
+    corrected with a dated note.
+  - `callgraph.dot` contains the absolute repo path; the Mac path was replaced with the path
+    already used in the committed file, so diffs show only real changes.
+- **Open items:** only Rung 1 loaded; Rung 2 needs the owner's go (D-18). Handling of reloaded
+  months in silver. 704 trips with a pickup outside the file's month.
+- **Next actions:**
+  - [ ] Owner: approve or reject D-19 and D-20
+  - [ ] Owner: go / no-go for Rung 2 (8 files, 98,778,816 rows, 2.28 GB raw)
+  - [ ] Owner: go / no-go for Phase 3 (silver)

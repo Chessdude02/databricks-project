@@ -128,6 +128,7 @@ Reading the 4 sample yellow files (2019-01, 2023-02, 2025-01, 2026-06) together:
 - **Assumed (unverified):** bronze and silver Delta tables are each about the size of the raw
   parquet (same columns, same snappy compression); gold is small. So stored data is about
   3x raw if we keep a raw copy in ADLS, 2x if bronze reads straight from the downloaded files.
+  - 2026-12-29: measured on Rung 1, bronze is 1.26x raw, not 1x (`docs/02_bronze.md`).
 - **Price (unverified):** ADLS Gen2 hot tier, LRS, around $0.02 per GB per month for the first
   50 TB (from memory, not checked; the pricing page is not reachable from this environment.
   Phase 1 will check the real price for the chosen region and date). Read/write operation

@@ -32,7 +32,11 @@ def get_spark(app_name: str, cfg: Config | None = None, extra_conf: dict | None 
     if cfg.env == "local":
         from delta import configure_spark_with_delta_pip
 
-        builder = builder.master(cfg.spark_master).config("spark.ui.showConsoleProgress", "false")
+        builder = (
+            builder.master(cfg.spark_master)
+            .config("spark.driver.memory", cfg.driver_memory)
+            .config("spark.ui.showConsoleProgress", "false")
+        )
         builder = configure_spark_with_delta_pip(builder)
 
     spark = builder.getOrCreate()
