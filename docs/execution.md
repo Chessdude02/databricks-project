@@ -32,6 +32,8 @@ All commands run from the repo root with the venv active.
 | Compare silver with bronze, column by column | `python scripts/verify_silver.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Full pipeline (bronze, silver, gold) | `python -m src.orchestration.run_pipeline [--notes "..."]` | n/a | built, run 2026-12-29 (nothing new to load) |
+| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | built, **not run on real data yet** |
+| Time the fixed queries on one trips table | `python scripts/bench_queries.py --trips lake/silver/trips` | n/a | built, **not run on real data yet** |
 | Benchmark: full build vs one new month | `caffeinate -i python scripts/bench_incremental.py` (Mac on power) | n/a | built, run 2026-12-29 (Rung 2) |
 
 Without `--page-file`, `tlc_inventory.py` fetches the TLC page itself; that currently fails
@@ -70,8 +72,10 @@ scripts/
   verify_silver.py       # bronze vs silver checksums per month and column
   verify_gold.py         # silver vs gold totals, unique keys, zone names
   bench_incremental.py   # Rung 2: full build vs adding the newest month
+  bench_experiments.py   # Phase 6: runs variants, collects results, applies D-31
+  bench_queries.py       # times sql/benchmarks/ on a trips table, optionally re-partitioned
   azure_prices.py        # Azure Retail Prices API -> docs/data/azure_prices_<date>.csv
-sql/                  # empty, Spark SQL for benchmarks (Phase 6); gold's SQL is in src/gold/build.py
+sql/                  # benchmarks/: 4 fixed queries for Phase 6; gold's SQL is in src/gold/build.py
 infra/                # Azure scripts from Phase 1; not used under D-16 (local only)
   phase1_check.sh       # read-only: offer type, quotas, regions, providers, VM sizes
   config.env.example    # RG, region, storage account name (copy to git-ignored config.env)
@@ -97,6 +101,7 @@ docs/
   03_silver.md        # silver: what it does, bronze profile, results, notes for gold
   04_gold.md          # gold: tables, how to read them, results
   05_pipeline.md      # one-command pipeline, incremental vs full benchmark
+  06_performance.md   # Phase 6 plan, adoption rule, results
 ```
 
 ## 3. End-to-end flow
@@ -173,7 +178,7 @@ The Phase 0 data run is described in `docs/00_data_feasibility.md`.
 
 - Auto-generated: [`docs/callgraph/callgraph.md`](callgraph/callgraph.md) (Mermaid) and
   `docs/callgraph/callgraph.dot` (raw pyan3 output). Scans `src/` and `scripts/`, not `tests/`.
-  Last run: 23 files, 81 functions, 124 edges.
+  Last run: 25 files, 99 functions, 153 edges.
 - Known limits (pyan3 is static analysis): it misses calls through variables/callbacks; it
   shows a nested function definition as an edge (`http_range_fetcher -> fetch`); and it
   wrongly shows `phase0_sample_check.main.count_all -> get_spark` (it confuses the `spark`
@@ -188,6 +193,8 @@ Main call chains (hand-written):
 - `silver.build.main` -> `get_spark` -> `run_silver` -> per dataset `build_dataset` -> `month_state` / `silver_state` -> `stream_new_months` -> `write_batch` -> `split(to_silver(...))` -> Delta append; then `rebuild_month` for reloaded months; count check; then `log_run`.
 - `gold.build.main` -> `get_spark` -> `run_gold` -> `month_state` (silver) -> per table `build_table` -> `gold_state` -> `aggregate` -> `gold_input` + `add_zone_names` -> Delta write -> coverage check; then `log_run`.
 - `run_pipeline.main` -> `get_spark` -> `run_pipeline` -> `run_bronze`, `run_silver`, `run_gold` -> `log_run` per layer and for the total.
+- `bench_experiments.main` -> `Runner.all` -> per run `Runner.once` -> `run_pipeline` or `bench_queries` as new processes -> `folder_metrics`, `spill_bytes`, `verify_*.py` -> `save_metrics`; then `report` -> `collect` -> `judge`.
+- `bench_queries.main` -> `write_layout` (with `--layout`) -> `run_queries` -> `timed_runs`.
 - `bench_incremental.main` -> `on_battery` -> `link_raw` -> `run_once` (new process per run) -> `summarize`.
 - `verify_gold.main` -> plain SQL totals on silver vs each gold table; exit code 1 on any problem.
 - `verify_silver.main` -> per dataset `checksums` (bronze, silver + rejected); exit code 1 on any difference.
@@ -224,6 +231,8 @@ Main call chains (hand-written):
 | `build_dataset` | src/silver/build.py | Stream, rebuild, count check | Spark, `LakePaths`, dataset | (rows in, trips, months rebuilt) |
 | `aggregate` | src/gold/build.py | One gold table's rows: keys, zone names, measures | Spark, silver trips, table name | DataFrame |
 | `run_pipeline` | src/orchestration/run_pipeline.py | Runs the three layers in order, logs each | Spark, `Config`, notes | layer -> (rows in, rows out) |
+| `collect` | scripts/bench_experiments.py | All values of one benchmark; failed runs left out | bench ID, rows of both CSVs | (experiment, variant -> metric -> values) |
+| `judge` | scripts/bench_experiments.py | Applies D-31 | experiment, old values, new values | (adopt, reason) |
 | `summarize` | scripts/bench_incremental.py | Runtimes of one benchmark, read back from results.csv | rows, benchmark ID | (variant, job) -> seconds |
 | `build_table` | src/gold/build.py | Recalculates out-of-date months of one table and dataset, checks coverage | Spark, `LakePaths`, table, dataset, silver months, force | months updated |
 | `checksums` | scripts/verify_silver.py | Row count and sum of value hashes per month and column | DataFrame, columns | dict |
@@ -282,6 +291,7 @@ Phase 0 data files (built):
 | Silver job dies between its two tables | one table has the batch, the other not | Next run retries the batch; Delta skips the part already written (tested) | Re-run |
 | Silver rows lost or doubled | `RuntimeError: ... bronze X rows, silver Y trips + Z rejected` | Stops, no results.csv row | Find the cause; then delete `lake/silver` **and** `lake/checkpoints/silver_*` together and re-run |
 | Too little memory for the number of threads | `OutOfMemoryError: Java heap space` (seen with 10 threads and 4g) | Job stops; the month is not in the manifest | Raise `DRIVER_MEMORY` or lower `SPARK_MASTER` threads, re-run |
+| One experiment run fails | `FAILED <variant>` and the error line; `failed` in experiments.csv | Goes on with the next run; that variant cannot be adopted | Read the error; start the experiment again if it was not the setup's fault |
 | A layer fails inside `run_pipeline` | exit code 1, error of that layer | Later layers do not run; finished layers keep their results | Fix the cause, run the same command again |
 | Two pipeline runs at the same time | not tested | Nothing prevents it | Start only one |
 | Benchmark started or continued on battery | "On battery" / "was unplugged" message | Stops; rows already logged stay in results.csv | Plug in, start again (new benchmark ID) |
@@ -305,6 +315,9 @@ All read in `src/common/config.py` (`Config.from_env`).
 | `RAW_ROOT` | `data/raw` | Where `download_sample.py` saves and `phase0_sample_check.py` reads raw parquet |
 | `SPARK_MASTER` | `local[*]` | Spark master (local only) |
 | `DRIVER_MEMORY` | `14g` | `spark.driver.memory` (local only; the driver does all the work). 14g goes with all 10 cores (D-17, L) |
+| `MAX_CONCURRENT_WRITERS` | `0` | `spark.sql.maxConcurrentOutputFileWriters`; above 0 skips the sort before partitioned writes |
+| `PARQUET_CODEC` | `snappy` | `spark.sql.parquet.compression.codec` |
+| `OPTIMIZATION_VARIANT` | `baseline` | Label in results.csv |
 | `SHUFFLE_PARTITIONS` | `8` | `spark.sql.shuffle.partitions` |
 | `CLUSTER_CONFIG` | `local` | Label in results.csv |
 | `NODE_TYPE` | `local` | Label in results.csv |
@@ -313,6 +326,7 @@ All read in `src/common/config.py` (`Config.from_env`).
 | `VM_PRICE_PER_HOUR` | `0.0` | Computed cost (cloud) |
 | `DBU_PRICE_PER_HOUR` | `0.0` | Computed cost (cloud, Databricks only) |
 | `RESULTS_CSV` | `benchmarks/results.csv` | Where `log_run` appends |
+| `EXPERIMENTS_CSV` | `benchmarks/experiments.csv` | Where `bench_experiments.py` appends sizes, spill and failures (read by that script, not by `Config`) |
 
 Infra settings (file `infra/config.env`, git-ignored, read by `infra/_common.sh`): `RG`
 (default `rg-nyctlc-spark`), `LOCATION` (`eastus`), `STORAGE_ACCOUNT` (must be set),
@@ -682,5 +696,24 @@ New gold table:
 - **Open items:** 4 GB was faster than 14 GB in the only like-for-like pair (165.215 s against
   283.791 s, 1 run each, conditions not equal). Spill with 14 GB not measured.
 - **Next actions:**
-  - [ ] Owner: go / no-go for Phase 6 (benchmarks: S/M/L, sort before write, partitioning, codec)
+  - [x] Owner: go / no-go for Phase 6 (go given in chat 2026-12-29; D-30, D-31 approved)
   - [ ] Owner: go / no-go for Rung 3 (D-18)
+
+### Step 6.1: Phase 6 experiment tooling (2026-12-29)
+- **Built:** `scripts/bench_experiments.py`, `scripts/bench_queries.py`, 4 queries in
+  `sql/benchmarks/`, settings `MAX_CONCURRENT_WRITERS`, `PARQUET_CODEC`, `OPTIMIZATION_VARIANT`
+  (defaults keep today's behaviour), 5 tests, `docs/06_performance.md`. D-30 and D-31 approved by
+  the owner in chat, logged as Decided.
+- **Files:** above, plus `src/common/config.py`, `src/common/spark.py`, `src/benchmarks/log_run.py`,
+  `tests/test_experiments.py`, `docs/decisions.md`, `docs/execution.md`, `docs/callgraph/*`, `README.md`.
+- **Commit:** "Phase 6 (part 1): experiment runner, D-30 and D-31" (see `git log`).
+- **Key numbers (real runs, owner's Mac):** probe on FHVHV 2026-03: spill 1,627,644,351 bytes with
+  the sort, 0 without; ZSTD files 568,669,047 bytes against 713,488,166. 48 tests pass; `ruff`
+  clean; call graph 25 files, 99 functions, 153 edges.
+- **Rehearsal:** all four experiments ran once on tiny made-up files with results sent to temporary
+  CSVs. Those numbers mean nothing and are not kept.
+- **Problems and fixes:** none.
+- **Open items:** no experiment has run on real data; the Mac is on battery.
+- **Next actions:**
+  - [ ] Owner: plug the Mac in; then experiment 1 (`sort`)
+  - [ ] Experiments 2, 3, 4, each after the winner of the one before is switched on

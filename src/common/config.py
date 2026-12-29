@@ -36,8 +36,13 @@ class Config:
     # all 10 cores (D-17, config L); 4g ran out of memory with 10 threads on 2026-12-29.
     driver_memory: str = "14g"
     shuffle_partitions: int = 8
+    # Above 0, a task may keep this many partition files open, and Spark skips the sort before
+    # a partitioned write (it still sorts if a task meets more partitions). 0 = always sort.
+    max_concurrent_writers: int = 0
+    parquet_codec: str = "snappy"
     # Describes the compute for benchmark logging. Not used to create compute.
     cluster_config: str = "local"
+    optimization_variant: str = "baseline"
     node_type: str = "local"
     workers: int = 0
     total_vcpus: int = field(default_factory=lambda: os.cpu_count() or 1)
@@ -55,6 +60,9 @@ class Config:
             spark_master=_env("SPARK_MASTER", "local[*]"),
             driver_memory=_env("DRIVER_MEMORY", "14g"),
             shuffle_partitions=_env_int("SHUFFLE_PARTITIONS", 8),
+            max_concurrent_writers=_env_int("MAX_CONCURRENT_WRITERS", 0),
+            parquet_codec=_env("PARQUET_CODEC", "snappy"),
+            optimization_variant=_env("OPTIMIZATION_VARIANT", "baseline"),
             cluster_config=_env("CLUSTER_CONFIG", "local"),
             node_type=_env("NODE_TYPE", "local"),
             workers=_env_int("WORKERS", 0),

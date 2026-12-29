@@ -25,6 +25,8 @@ def get_spark(app_name: str, cfg: Config | None = None, extra_conf: dict | None 
         SparkSession.builder.appName(app_name)
         .config("spark.sql.shuffle.partitions", str(cfg.shuffle_partitions))
         .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.sql.maxConcurrentOutputFileWriters", str(cfg.max_concurrent_writers))
+        .config("spark.sql.parquet.compression.codec", cfg.parquet_codec)
     )
     for key, value in {**DELTA_CONF, **(extra_conf or {})}.items():
         builder = builder.config(key, value)

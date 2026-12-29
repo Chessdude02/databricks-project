@@ -34,6 +34,8 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-27 | 2026-12-29 | Decided | Gold: leave out trips outside the file's month; label fares and tips plainly; add TLC zone names | D-01, D-22 |
 | D-28 | 2026-12-29 | Decided | Gold recalculates changed months in batch (exception to D-08) | D-08, D-24 |
 | D-29 | 2026-12-29 | Decided | Pipeline runs as one plain Python command, no orchestration tool | D-16, D-20, D-24, D-28 |
+| D-30 | 2026-12-29 | Decided | Phase 6 plan: sort, codec, cores and memory, partitioning, in that order, on Rung 2 | D-07, D-17, D-18 |
+| D-31 | 2026-12-29 | Decided | Rule for adopting a performance change: 10% better, clear of noise, nothing else 10% worse | D-17, D-30 |
 
 ---
 
@@ -481,3 +483,31 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Actual measured effect:** 2026-12-29, Rung 2: 295.275 s full, 76.331 s for one new month (medians of 3, on power; the second is noisy, 15.5% spread).
 - **Evidence:** `tests/test_pipeline.py`; `scripts/bench_incremental.py`, benchmark `20261229-170832` in results.csv.
 - **Related decisions:** D-16, D-20, D-24, D-28.
+
+## D-30: Phase 6 experiments and their order
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** D-07 and D-17 promise a partitioning and an S/M/L comparison. Phase 5 added a crash in the sort before a partitioned write, and an open question about 4 GB against 14 GB.
+- **Options considered:**
+  - Test everything on Rung 3: not chosen, about 5 times the data and time per run.
+  - Try all combinations of settings: not chosen, too many runs for one laptop.
+- **Decision:** On Rung 2: (1) sort on/off, (2) Snappy against ZSTD, (3) S, M, L plus 10 threads with 4 GB, (4) silver without partitions, by month, by day. One at a time; a winner is switched on before the next.
+- **Factors:** Each result has one cause; sessions can run on different days.
+- **Trade-offs accepted:** Results may not hold exactly at Rung 3 or 4. Effects between settings can be missed.
+- **Expected effect:** Less spill, and a safer memory setting for Rung 3 and 4.
+- **Actual measured effect:** not measured yet.
+- **Evidence:** `scripts/bench_experiments.py`, `docs/06_performance.md`.
+- **Related decisions:** D-07, D-17, D-18.
+
+## D-31: When a performance change is adopted
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
+- **Context:** Run times on this laptop vary by up to about 15%, so a small difference can be noise.
+- **Options considered:**
+  - Adopt whatever has the lower median: not chosen, noise would decide.
+  - Statistical test: not chosen, 3 runs are too few for a useful one.
+- **Decision:** Adopt if the target is at least 10% better (time for the sort, size for ZSTD, query time for partitioning); for time, the slowest new run beats the fastest old run; total build time, total query time and total size are not more than 10% worse; value checks pass. Otherwise keep today's setup and still log the result. Exception: dropping the sort is adopted if it is not slower, because bronze ran out of memory there.
+- **Factors:** The rule is fixed before the runs and applied by code.
+- **Trade-offs accepted:** Small real gains are turned down.
+- **Expected effect:** Fewer changes, each one defensible.
+- **Actual measured effect:** not measured yet.
+- **Evidence:** `judge()` in `scripts/bench_experiments.py`, `tests/test_experiments.py`.
+- **Related decisions:** D-17, D-30.

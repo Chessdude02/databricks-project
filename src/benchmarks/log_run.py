@@ -64,7 +64,7 @@ def log_run(
     runtime_seconds: float,
     rows_in: int | None = None,
     rows_out: int | None = None,
-    optimization_variant: str = "baseline",
+    optimization_variant: str | None = None,  # None = cfg.optimization_variant
     notes: str = "",
     cfg: Config | None = None,
     cost_usd: float | None = None,
@@ -89,7 +89,7 @@ def log_run(
         "workers": cfg.workers,
         "total_vcpus": cfg.total_vcpus,
         "shuffle_partitions": cfg.shuffle_partitions,
-        "optimization_variant": optimization_variant,
+        "optimization_variant": optimization_variant or cfg.optimization_variant,
         "runtime_seconds": round(float(runtime_seconds), 3),
         "cost_usd": cost_usd,
         "cost_source": cost_source,
@@ -123,7 +123,7 @@ def timed_runs(
     job_or_query: str,
     repeats: int = 3,
     drop_first: bool = False,
-    optimization_variant: str = "baseline",
+    optimization_variant: str | None = None,  # None = cfg.optimization_variant
     notes: str = "",
     cfg: Config | None = None,
 ) -> float:
