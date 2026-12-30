@@ -32,7 +32,7 @@ All commands run from the repo root with the venv active.
 | Compare silver with bronze, column by column | `python scripts/verify_silver.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Full pipeline (bronze, silver, gold) | `python -m src.orchestration.run_pipeline [--notes "..."]` | n/a | built, run 2026-12-29 (nothing new to load) |
-| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | `sort` run 2026-12-29, `codec` 2026-12-30, the others not yet |
+| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | `sort` run 2026-12-29, `codec` and `cores` 2026-12-30, `partition` not yet |
 | Time the fixed queries on one trips table | `python scripts/bench_queries.py --trips lake/silver/trips` | n/a | built, **not run on real data yet** |
 | Benchmark: full build vs one new month | `caffeinate -i python scripts/bench_incremental.py` (Mac on power) | n/a | built, run 2026-12-29 (Rung 2) |
 
@@ -694,7 +694,8 @@ New gold table:
     build" rows stay in results.csv and are not used as a benchmark.
   - The charger was not connected on the first tries; the script refused to run, as intended.
 - **Open items:** 4 GB was faster than 14 GB in the only like-for-like pair (165.215 s against
-  283.791 s, 1 run each, conditions not equal). Spill with 14 GB not measured.
+  283.791 s, 1 run each, conditions not equal). Spill with 14 GB not measured. Both answered: spill
+  in step 6.2, speed in step 6.5 (no difference once the sort is off).
 - **Next actions:**
   - [x] Owner: go / no-go for Phase 6 (go given in chat 2026-12-29; D-30, D-31 approved)
   - [ ] Owner: go / no-go for Rung 3 (D-18)
@@ -759,5 +760,20 @@ New gold table:
   not other apps. Not fixed.
 - **Open items:** cause of the slowdown after run 1 (190.918 s to 318.893 s) not proven.
 - **Next actions:**
-  - [ ] Experiment 3 (`cores`); Mac on power, Safari and other apps closed
-  - [ ] Experiment 4 (`partition`)
+  - [x] Experiment 3 (`cores`) (step 6.5; Brave open, approved by the owner)
+  - [x] Experiment 4 (`partition`) carried to step 6.5
+
+### Step 6.5: Experiment 3, threads and memory (2026-12-30)
+- **Built:** no code. Ran `caffeinate -i python scripts/bench_experiments.py cores`. The owner asked in
+  chat to run it with Brave open (exception to D-17).
+- **Files:** `benchmarks/results.csv`, `benchmarks/experiments.csv`, `docs/06_performance.md`,
+  `docs/05_pipeline.md`, `docs/decisions.md`, `docs/execution.md`, `README.md`.
+- **Commit:** "Phase 6 (part 5): threads and memory experiment on Rung 2" (see `git log`).
+- **Key numbers (real runs, owner's Mac, on power, medians of 3):**
+  - Total: S 514.342 s, M 308.645 s, L 255.923 s (all noisy); 10 threads with 4 GB 257.087 s.
+  - 12 of 12 runs finished, no spill, all values match in all four setups.
+- **Problems and fixes:** none in the run. The first run of the session was much faster than later ones.
+- **Open items:** cause of that slowdown not proven.
+- **Next actions:**
+  - [ ] Experiment 4 (`partition`); Mac on power, other apps closed
+  - [ ] Close Phase 6: tests, call graph, docs check

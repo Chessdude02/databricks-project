@@ -297,8 +297,8 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** Honest; shows parallel scaling and memory pressure (spill) on real data.
 - **Trade-offs accepted:** Says nothing about network shuffle or adding machines. The M5 has two core types (performance and efficiency), so "2x cores" is not "2x compute"; we report this, not hide it.
 - **Expected effect:** A clear speed-up curve from S to L, flattening as cores or memory run out (expectation, not a result).
-- **Actual measured effect:** not measured yet.
-- **Evidence:** not measured yet (Phase 6, `benchmarks/results.csv`).
+- **Actual measured effect:** 2026-12-30, full Rung 2 build, medians of 3: S 514.342 s, M 308.645 s, L 255.923 s, all noisy; 10 threads with 4 GB 257.087 s. Curve flattens after 4 threads. Brave was open (exception approved by the owner in chat).
+- **Evidence:** benchmark `20261230-165806` in results.csv and experiments.csv; `docs/06_performance.md`.
 - **Benchmark noise rules (part of this decision):** laptop on power, other apps closed, the same power mode for every run, 2 minutes pause between runs, first run dropped if it is a cold-cache outlier (and said so). If the spread between runs is above ~15%, the result is marked "noisy".
 - **Related decisions:** D-16, D-18.
   - 2026-12-29: owner reported 24 GB RAM, 1 TB disk (owner-reported, unverified). Planned Spark memory (`spark.driver.memory`; in local mode the driver does all the work): S 4g, M 8g, L 14g, leaving ~10 GB for macOS. Core counts per config wait for the P/E core numbers.
@@ -496,7 +496,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** Each result has one cause; sessions can run on different days.
 - **Trade-offs accepted:** Results may not hold exactly at Rung 3 or 4. Effects between settings can be missed.
 - **Expected effect:** Less spill, and a safer memory setting for Rung 3 and 4.
-- **Actual measured effect:** 2026-12-29: experiment 1 done, spill 6,804,627,476 bytes to 0 (see D-32). Experiments 2 to 4 not measured yet. 2026-12-30: experiment 2 done, Snappy stays (benchmark `20261230-150109`; Safari was open, so D-17 was not fully met). Experiments 3 and 4 not measured yet.
+- **Actual measured effect:** 2026-12-29: experiment 1 done, spill 6,804,627,476 bytes to 0 (see D-32). Experiments 2 to 4 not measured yet. 2026-12-30: experiment 2 done, Snappy stays (benchmark `20261230-150109`; Safari was open, so D-17 was not fully met). Experiments 3 and 4 not measured yet. 2026-12-30: experiment 3 done (benchmark `20261230-165806`, numbers in D-17): without the sort, 4 GB is as fast as 14 GB on Rung 2. Experiment 4 not measured yet.
 - **Evidence:** `scripts/bench_experiments.py`, `docs/06_performance.md`.
 - **Related decisions:** D-07, D-17, D-18.
 
@@ -523,7 +523,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
   - Write without partitions: not chosen here, loses month replacement (D-20, D-24); experiment 4 measures it.
 - **Decision:** Default `MAX_CONCURRENT_WRITERS` = 8 (`spark.sql.maxConcurrentOutputFileWriters`): a task may keep 8 partition files open instead of sorting.
 - **Factors:** Passes D-31; no spill; same number of files; all values match.
-- **Trade-offs accepted:** Each open file needs memory. A task that meets more than 8 partitions falls back to sorting. Spark marks this as an internal setting (unverified), so a new version may change it.
+- **Trade-offs accepted:** Each open file needs memory. A task that meets more than 8 partitions falls back to sorting. 2026-12-30: 10 threads with 4 GB finished 3 of 3 full builds. Spark marks this as an internal setting (unverified), so a new version may change it.
 - **Expected effect:** Faster builds without spill, also at Rung 3 and 4.
 - **Actual measured effect:** 2026-12-29, Rung 2, medians of 3 on battery: 262.360 s to 203.055 s (22.6% less), both noisy; spill 6,804,627,476 bytes to 0.
 - **Evidence:** benchmark `20261229-193938` in results.csv and experiments.csv; `docs/06_performance.md`. 2026-12-29: default changed in `src/common/config.py`, `test_no_sort_is_the_default`.

@@ -50,7 +50,8 @@ dropped. Median seconds, with min-max and spread:
 - **Open question:** building the same 73,951,623-row base lake took 165.215 s with 4 GB
   (`b7beb8ff4161`) and 283.791 s with 14 GB (`68f050e041f4`). One run each, and the 14 GB run came
   right after the test suite, so this proves nothing yet. More memory may not be faster; Phase 6
-  has to test it.
+  has to test it. **Answered 2026-12-30:** with the sort off, 10 threads take the same time with 4 GB
+  and 14 GB (medians 257.087 s and 255.923 s; see `06_performance.md`, experiment 3).
 
 ### Other run
 

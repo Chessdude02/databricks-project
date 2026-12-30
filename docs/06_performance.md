@@ -1,8 +1,8 @@
 # Phase 6: Performance
 
-**Status: experiments 1 and 2 of 4 have run. No sort is now the default (D-32); Snappy stays.
-Neither ran under full D-17 conditions: 1 was on battery (approved by the owner), 2 had Safari
-open. Experiments 3 and 4 have not run.**
+**Status: experiments 1 to 3 of 4 have run. No sort is now the default (D-32); Snappy stays.
+None ran under full D-17 conditions: 1 was on battery and 3 had Brave open (both approved by the
+owner), 2 had Safari open. Experiment 4 has not run.**
 
 ## Plan (D-30)
 All on Rung 2 (98,778,816 rows), in this order. A change that wins is switched on before the next.
@@ -92,7 +92,8 @@ Benchmark `20261230-150109`, 2026-12-30, config L, on power, no sort, 3 runs eac
 - **The times are not clean.** The same Snappy build took 190.918 s in run 1 and 318.893 s in run 2.
   Safari was open: it was playing media at 15:13 and opened new pages from 15:21 to 15:25, during
   the runs. That breaks "other apps closed" (D-17). Whether Safari caused the slowdown is not
-  proven. macOS recorded no heat or performance warning.
+  proven. macOS recorded no heat or performance warning. 2026-12-30: experiment 3 slowed down in
+  the same way with Safari closed, so Safari is probably not the main cause.
 - The direction is the same in every pair of runs (run 1, 2, 3 of each):
 
 | ZSTD against Snappy | Run 1 | Run 2 | Run 3 |
@@ -102,6 +103,34 @@ Benchmark `20261230-150109`, 2026-12-30, config L, on power, no sort, 3 runs eac
 
 - Sizes do not depend on what else is running, so the 18.8% stands.
 - Do not compare these times with experiment 1 or Phase 5.
+
+### Experiment 3: threads and memory
+Benchmark `20261230-165806`, 2026-12-30, on power, no sort, Snappy, 3 runs each, none dropped or
+failed. A comparison only: no setting changes.
+
+| | S: 2 threads, 4 GB | M: 4 threads, 8 GB | L: 10 threads, 14 GB (today) | 10 threads, 4 GB |
+|---|---|---|---|---|
+| Total time | 514.342 s (392.844-530.506, 26.8%) noisy | 308.645 s (249.511-327.601, 25.3%) noisy | 255.923 s (175.556-261.001, 33.4%) noisy | 257.087 s (255.634-264.122, 3.3%) |
+| Bronze | 154.737 s | 81.868 s | 67.116 s | 69.941 s |
+| Silver | 310.766 s | 189.418 s | 154.241 s | 157.910 s |
+| Gold | 41.172 s | 34.608 s | 28.445 s | 30.183 s |
+| Spill to disk | 0 | 0 | 0 | 0 |
+| Files | 100 | 116 | 157 | 157 |
+| Size of all layers | 6,060,162,741 bytes | 6,033,992,188 bytes | 5,861,269,707 bytes | 5,861,268,342 bytes |
+| Values checked | all match | all match | all match | all match |
+
+- **More threads help, but less and less.** 2 to 4 threads: 1.67x faster. 4 to 10: 1.21x. 2 to 10:
+  2.01x with 5 times the threads. L beat M, and M beat S, in all 3 rounds. The M5 has 4 fast and 6
+  slower cores, which fits this curve (cause not proven).
+- **Memory does not matter here.** With 10 threads, 4 GB and 14 GB differ by 0.5%. The crash of
+  `20261229-165814` did not come back: 4 GB finished 3 of 3 runs. Rung 3 and 4 are not tested.
+- **The first run was much faster again:** L took 175.556 s in run 1, then 255.923 s and 261.001 s.
+  Experiment 2 showed the same. Sustained load on a laptop without a fan would explain it, but
+  macOS recorded no heat warning, so this is not proven. 10 threads with 4 GB never ran first,
+  which is probably why only its times are steady.
+- **Conditions:** Brave was open (at most 24.5% of one core in checks once a minute) and held a
+  "video" lock from 18:13 to 18:32, during the last two runs. macOS photo analysis used
+  up to about 1.5 cores between 17:40 and 18:12. The slowdown started before both.
 
 ## Interview bullets
 - **Decision:** Write down the adoption rule before running anything, and let code apply it.
