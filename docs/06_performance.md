@@ -1,7 +1,8 @@
 # Phase 6: Performance
 
-**Status: experiment 1 of 4 has run (on battery, an exception to D-17 the owner approved for this
-run); its winner, no sort, is now the default (D-32). Experiments 2 to 4 have not run.**
+**Status: experiments 1 and 2 of 4 have run. No sort is now the default (D-32); Snappy stays.
+Neither ran under full D-17 conditions: 1 was on battery (approved by the owner), 2 had Safari
+open. Experiments 3 and 4 have not run.**
 
 ## Plan (D-30)
 All on Rung 2 (98,778,816 rows), in this order. A change that wins is switched on before the next.
@@ -74,6 +75,33 @@ compare the two columns with each other, not with runs on power.
 - Memory use after the change was not measured beyond the probe above.
 - Rows labelled `baseline` in results.csv up to this benchmark used the sort; later ones do not.
   Do not compare the two groups as if they were the same setup.
+
+### Experiment 2: Snappy against ZSTD
+Benchmark `20261230-150109`, 2026-12-30, config L, on power, no sort, 3 runs each, none dropped.
+
+| | Snappy (today) | ZSTD | Change (medians) |
+|---|---|---|---|
+| Size of all layers | 5,861,269,693 bytes | 4,761,051,828 bytes | 18.8% less |
+| Total build time | 318.893 s (190.918-320.930, 40.8%) noisy | 329.607 s (248.054-331.970, 25.5%) noisy | 3.4% more |
+| Four queries, sum | 3.643 s (2.106-3.746, 45.0%) noisy | 4.200 s (3.256-4.730, 35.1%) noisy | 15.3% more |
+| Files | 157 | 152 | |
+| Spill to disk | 0 | 0 | same |
+| Values checked | all match | all match | |
+
+- **D-31 says keep Snappy.** ZSTD passes the size target, but the queries are more than 10% slower.
+- **The times are not clean.** The same Snappy build took 190.918 s in run 1 and 318.893 s in run 2.
+  Safari was open: it was playing media at 15:13 and opened new pages from 15:21 to 15:25, during
+  the runs. That breaks "other apps closed" (D-17). Whether Safari caused the slowdown is not
+  proven. macOS recorded no heat or performance warning.
+- The direction is the same in every pair of runs (run 1, 2, 3 of each):
+
+| ZSTD against Snappy | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Build time | +29.9% | +3.4% | +3.4% |
+| Four queries, sum | +54.6% | +15.3% | +26.3% |
+
+- Sizes do not depend on what else is running, so the 18.8% stands.
+- Do not compare these times with experiment 1 or Phase 5.
 
 ## Interview bullets
 - **Decision:** Write down the adoption rule before running anything, and let code apply it.

@@ -32,7 +32,7 @@ All commands run from the repo root with the venv active.
 | Compare silver with bronze, column by column | `python scripts/verify_silver.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Full pipeline (bronze, silver, gold) | `python -m src.orchestration.run_pipeline [--notes "..."]` | n/a | built, run 2026-12-29 (nothing new to load) |
-| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | built; `sort` run 2026-12-29, the others not yet |
+| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | `sort` run 2026-12-29, `codec` 2026-12-30, the others not yet |
 | Time the fixed queries on one trips table | `python scripts/bench_queries.py --trips lake/silver/trips` | n/a | built, **not run on real data yet** |
 | Benchmark: full build vs one new month | `caffeinate -i python scripts/bench_incremental.py` (Mac on power) | n/a | built, run 2026-12-29 (Rung 2) |
 
@@ -743,5 +743,21 @@ New gold table:
 - **Problems and fixes:** none.
 - **Open items:** peak memory of a full build without the sort is not measured.
 - **Next actions:**
-  - [ ] Experiment 2 (`codec`); Mac on power
-  - [ ] Experiments 3 (`cores`) and 4 (`partition`)
+  - [x] Experiment 2 (`codec`) (step 6.4)
+  - [x] Experiments 3 and 4 carried to step 6.4
+
+### Step 6.4: Experiment 2, Snappy against ZSTD (2026-12-30)
+- **Built:** no code. Ran `caffeinate -i python scripts/bench_experiments.py codec`.
+- **Files:** `benchmarks/results.csv`, `benchmarks/experiments.csv`, `docs/06_performance.md`,
+  `docs/decisions.md`, `docs/execution.md`, `README.md`.
+- **Commit:** "Phase 6 (part 4): codec experiment on Rung 2" (see `git log`).
+- **Key numbers (real runs, owner's Mac, on power, medians of 3):**
+  - Size 5,861,269,693 bytes with Snappy, 4,761,051,828 with ZSTD (18.8% less).
+  - Build 318.893 s and 329.607 s; four queries 3.643 s and 4.200 s; all noisy.
+  - All values match in both. D-31 result: keep Snappy, so no default changes.
+- **Problems and fixes:** Safari was open during the runs, against D-17. The script checks power but
+  not other apps. Not fixed.
+- **Open items:** cause of the slowdown after run 1 (190.918 s to 318.893 s) not proven.
+- **Next actions:**
+  - [ ] Experiment 3 (`cores`); Mac on power, Safari and other apps closed
+  - [ ] Experiment 4 (`partition`)

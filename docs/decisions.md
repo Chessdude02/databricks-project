@@ -496,7 +496,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** Each result has one cause; sessions can run on different days.
 - **Trade-offs accepted:** Results may not hold exactly at Rung 3 or 4. Effects between settings can be missed.
 - **Expected effect:** Less spill, and a safer memory setting for Rung 3 and 4.
-- **Actual measured effect:** 2026-12-29: experiment 1 done, spill 6,804,627,476 bytes to 0 (see D-32). Experiments 2 to 4 not measured yet.
+- **Actual measured effect:** 2026-12-29: experiment 1 done, spill 6,804,627,476 bytes to 0 (see D-32). Experiments 2 to 4 not measured yet. 2026-12-30: experiment 2 done, Snappy stays (benchmark `20261230-150109`; Safari was open, so D-17 was not fully met). Experiments 3 and 4 not measured yet.
 - **Evidence:** `scripts/bench_experiments.py`, `docs/06_performance.md`.
 - **Related decisions:** D-07, D-17, D-18.
 
@@ -510,7 +510,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** The rule is fixed before the runs and applied by code.
 - **Trade-offs accepted:** Small real gains are turned down.
 - **Expected effect:** Fewer changes, each one defensible.
-- **Actual measured effect:** 2026-12-29: first use, experiment 1: adopt (22.6% faster, ranges do not overlap).
+- **Actual measured effect:** 2026-12-29: first use, experiment 1: adopt (22.6% faster, ranges do not overlap). 2026-12-30: experiment 2: keep Snappy (ZSTD is 18.8% smaller, but the queries take 15.3% longer).
 - **Evidence:** `judge()` in `scripts/bench_experiments.py`, `tests/test_experiments.py`.
 - **Related decisions:** D-17, D-30.
 
