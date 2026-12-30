@@ -129,7 +129,7 @@ failed. A comparison only: no setting changes.
   macOS recorded no heat warning, so this is not proven. 10 threads with 4 GB never ran first,
   which is probably why only its times are steady.
 - **Conditions:** Brave was open (at most 24.5% of one core in checks once a minute) and held a
-  "video" lock from 18:13 to 18:32, during the last two runs. macOS photo analysis used
+  "video" lock from 18:13 to 18:32, during the last three runs. macOS photo analysis used
   up to about 1.5 cores between 17:40 and 18:12. The slowdown started before both.
 
 ## Interview bullets
