@@ -6,14 +6,19 @@ from src.common.config import Config
 from src.common.spark import get_spark
 
 
+def test_no_sort_is_the_default(monkeypatch):
+    monkeypatch.delenv("MAX_CONCURRENT_WRITERS", raising=False)
+    assert Config().max_concurrent_writers == Config.from_env().max_concurrent_writers == 8  # D-32
+
+
 def test_settings_reach_spark(spark, monkeypatch):
-    monkeypatch.setenv("MAX_CONCURRENT_WRITERS", "8")
+    monkeypatch.setenv("MAX_CONCURRENT_WRITERS", "5")
     monkeypatch.setenv("PARQUET_CODEC", "zstd")
     cfg = Config.from_env()
     try:
         # getOrCreate reuses the test session and applies the SQL settings to it.
         conf = get_spark("settings", cfg).conf
-        assert conf.get("spark.sql.maxConcurrentOutputFileWriters") == "8"
+        assert conf.get("spark.sql.maxConcurrentOutputFileWriters") == "5"
         assert conf.get("spark.sql.parquet.compression.codec") == "zstd"
     finally:
         get_spark("settings", Config())

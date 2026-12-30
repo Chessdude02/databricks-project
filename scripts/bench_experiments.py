@@ -1,6 +1,6 @@
 """Phase 6 experiments on Rung 2 (plan: D-30, rule for adopting a change: D-31).
 
-  sort       today's sort before partitioned writes, against no sort
+  sort       the sort before partitioned writes (default until D-32), against no sort
   codec      Snappy against ZSTD (also times the queries)
   cores      S, M, L of D-17, plus 10 threads with 4 GB
   partition  silver without partitions, by month, by day (also times the queries)
@@ -57,7 +57,7 @@ def cores(label: str, threads: int, memory: str) -> dict[str, str]:
     }
 
 
-# experiment -> variant -> settings. The first variant is today's setup.
+# experiment -> variant -> settings. The first variant is the setup before the experiment.
 EXPERIMENTS: dict[str, dict[str, dict[str, str]]] = {
     "sort": {
         "sort": {"MAX_CONCURRENT_WRITERS": "0"},

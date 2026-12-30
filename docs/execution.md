@@ -315,7 +315,7 @@ All read in `src/common/config.py` (`Config.from_env`).
 | `RAW_ROOT` | `data/raw` | Where `download_sample.py` saves and `phase0_sample_check.py` reads raw parquet |
 | `SPARK_MASTER` | `local[*]` | Spark master (local only) |
 | `DRIVER_MEMORY` | `14g` | `spark.driver.memory` (local only; the driver does all the work). 14g goes with all 10 cores (D-17, L) |
-| `MAX_CONCURRENT_WRITERS` | `0` | `spark.sql.maxConcurrentOutputFileWriters`; above 0 skips the sort before partitioned writes |
+| `MAX_CONCURRENT_WRITERS` | `8` | `spark.sql.maxConcurrentOutputFileWriters`; above 0 skips the sort before partitioned writes, unless a task meets more partitions than this; `0` = always sort (D-32) |
 | `PARQUET_CODEC` | `snappy` | `spark.sql.parquet.compression.codec` |
 | `OPTIMIZATION_VARIANT` | `baseline` | Label in results.csv |
 | `SHUFFLE_PARTITIONS` | `8` | `spark.sql.shuffle.partitions` |
@@ -731,6 +731,17 @@ New gold table:
 - **Problems and fixes:** no charger was connected; run on battery instead.
 - **Open items:** the default is unchanged until the owner decides on D-32.
 - **Next actions:**
-  - [ ] Owner: approve or reject D-32
-  - [ ] Experiment 2 (`codec`), with the D-32 default if approved; Mac on power
+  - [x] Owner: approve or reject D-32 (approved in chat 2026-12-29)
+  - [x] Switch the default (step 6.3); experiments 2 to 4 carried there
+
+### Step 6.3: No sort by default (2026-12-29)
+- **Built:** default `MAX_CONCURRENT_WRITERS` 0 -> 8, 1 test. D-32 approved by the owner in chat.
+- **Files:** `src/common/config.py`, `scripts/bench_experiments.py` (comments), `tests/test_experiments.py`,
+  `docs/06_performance.md`, `docs/decisions.md`, `docs/execution.md`.
+- **Commit:** "Phase 6 (part 3): no sort by default (D-32)" (see `git log`).
+- **Key numbers:** 49 tests pass; `ruff` clean. No new benchmark; the numbers behind this are in step 6.2.
+- **Problems and fixes:** none.
+- **Open items:** peak memory of a full build without the sort is not measured.
+- **Next actions:**
+  - [ ] Experiment 2 (`codec`); Mac on power
   - [ ] Experiments 3 (`cores`) and 4 (`partition`)

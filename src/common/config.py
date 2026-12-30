@@ -37,8 +37,8 @@ class Config:
     driver_memory: str = "14g"
     shuffle_partitions: int = 8
     # Above 0, a task may keep this many partition files open, and Spark skips the sort before
-    # a partitioned write (it still sorts if a task meets more partitions). 0 = always sort.
-    max_concurrent_writers: int = 0
+    # a partitioned write (it still sorts if a task meets more partitions). 0 = always sort. D-32.
+    max_concurrent_writers: int = 8
     parquet_codec: str = "snappy"
     # Describes the compute for benchmark logging. Not used to create compute.
     cluster_config: str = "local"
@@ -60,7 +60,7 @@ class Config:
             spark_master=_env("SPARK_MASTER", "local[*]"),
             driver_memory=_env("DRIVER_MEMORY", "14g"),
             shuffle_partitions=_env_int("SHUFFLE_PARTITIONS", 8),
-            max_concurrent_writers=_env_int("MAX_CONCURRENT_WRITERS", 0),
+            max_concurrent_writers=_env_int("MAX_CONCURRENT_WRITERS", 8),
             parquet_codec=_env("PARQUET_CODEC", "snappy"),
             optimization_variant=_env("OPTIMIZATION_VARIANT", "baseline"),
             cluster_config=_env("CLUSTER_CONFIG", "local"),

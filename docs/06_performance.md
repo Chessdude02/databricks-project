@@ -1,14 +1,14 @@
 # Phase 6: Performance
 
 **Status: experiment 1 of 4 has run (on battery, an exception to D-17 the owner approved for this
-run). Experiments 2 to 4 have not run.**
+run); its winner, no sort, is now the default (D-32). Experiments 2 to 4 have not run.**
 
 ## Plan (D-30)
 All on Rung 2 (98,778,816 rows), in this order. A change that wins is switched on before the next.
 
 | # | Command (`caffeinate -i python scripts/bench_experiments.py ...`) | Compared |
 |---|---|---|
-| 1 | `sort` | today's sort before partitioned writes, against no sort |
+| 1 | `sort` | the sort before partitioned writes (default until D-32), against no sort |
 | 2 | `codec` | Snappy against ZSTD: build time, size, query time |
 | 3 | `cores` | S (2 threads, 4 GB), M (4, 8 GB), L (10, 14 GB) of D-17, plus 10 threads with 4 GB |
 | 4 | `partition` | silver without partitions, by month (today), by day: write, files, query time |
@@ -55,7 +55,7 @@ Each runs 4 times per session; the first (cold) run is logged but not used.
 Benchmark `20261229-193938`, 2026-12-29, config L, 3 runs each, none dropped. **Run on battery**:
 compare the two columns with each other, not with runs on power.
 
-| | With the sort (today) | No sort | Change (medians) |
+| | With the sort (old default) | No sort (default since D-32) | Change (medians) |
 |---|---|---|---|
 | Total time | 262.360 s (240.556-295.023, 20.8%) noisy | 203.055 s (197.472-236.019, 19.0%) noisy | 22.6% less |
 | Bronze | 71.269 s (70.024-96.444, 37.1%) noisy | 67.672 s (62.741-67.750, 7.4%) | 5.0% less |
@@ -72,6 +72,8 @@ compare the two columns with each other, not with runs on power.
 - With 14 GB the sort still spilled 6.8 GB, so more memory did not remove the spill.
 - Most of the time saved is in silver.
 - Memory use after the change was not measured beyond the probe above.
+- Rows labelled `baseline` in results.csv up to this benchmark used the sort; later ones do not.
+  Do not compare the two groups as if they were the same setup.
 
 ## Interview bullets
 - **Decision:** Write down the adoption rule before running anything, and let code apply it.

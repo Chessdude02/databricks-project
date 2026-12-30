@@ -36,7 +36,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-29 | 2026-12-29 | Decided | Pipeline runs as one plain Python command, no orchestration tool | D-16, D-20, D-24, D-28 |
 | D-30 | 2026-12-29 | Decided | Phase 6 plan: sort, codec, cores and memory, partitioning, in that order, on Rung 2 | D-07, D-17, D-18 |
 | D-31 | 2026-12-29 | Decided | Rule for adopting a performance change: 10% better, clear of noise, nothing else 10% worse | D-17, D-30 |
-| D-32 | 2026-12-29 | Proposed | Switch off the sort before partitioned writes (`MAX_CONCURRENT_WRITERS` = 8) | D-07, D-30, D-31 |
+| D-32 | 2026-12-29 | Decided | Switch off the sort before partitioned writes (`MAX_CONCURRENT_WRITERS` = 8) | D-07, D-30, D-31 |
 
 ---
 
@@ -515,7 +515,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Related decisions:** D-17, D-30.
 
 ## D-32: Switch off the sort before partitioned writes
-- **Date / status:** 2026-12-29 / Proposed (measured; needs owner approval before the default changes)
+- **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
 - **Context:** Spark sorts rows by partition before a partitioned write. That sort spilled 6.8 GB on Rung 2 and is where bronze ran out of memory with 4 GB. Each bronze file is a single month, so there the sort does nothing useful.
 - **Options considered:**
   - Keep the sort: not chosen, slower in experiment 1 and the known crash point.
@@ -526,5 +526,5 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Trade-offs accepted:** Each open file needs memory. A task that meets more than 8 partitions falls back to sorting. Spark marks this as an internal setting (unverified), so a new version may change it.
 - **Expected effect:** Faster builds without spill, also at Rung 3 and 4.
 - **Actual measured effect:** 2026-12-29, Rung 2, medians of 3 on battery: 262.360 s to 203.055 s (22.6% less), both noisy; spill 6,804,627,476 bytes to 0.
-- **Evidence:** benchmark `20261229-193938` in results.csv and experiments.csv; `docs/06_performance.md`.
+- **Evidence:** benchmark `20261229-193938` in results.csv and experiments.csv; `docs/06_performance.md`. 2026-12-29: default changed in `src/common/config.py`, `test_no_sort_is_the_default`.
 - **Related decisions:** D-07, D-30, D-31.
