@@ -57,3 +57,27 @@ f32e228ba8ff,2026-12-29T22:43:16+00:00,p5,pipeline_bronze,24827193,24827193,L,ma
 ea1f6ca86509,2026-12-29T22:43:55+00:00,p5,pipeline_silver,24827193,24827168,L,mac-air-m5-24gb,0,10,8,baseline,39.381,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 3/3
 07e9425592d8,2026-12-29T22:44:10+00:00,p5,pipeline_gold,24827160,398960,L,mac-air-m5-24gb,0,10,8,baseline,15.05,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 3/3
 db478436b700,2026-12-29T22:44:10+00:00,p5,pipeline_total,24827193,398960,L,mac-air-m5-24gb,0,10,8,baseline,79.39,0.0,local_free,driver 14g; bench 20261229-170832 incremental repeat 3/3
+bd020f92cede,2026-12-30T00:43:16+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,96.444,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 1/3
+a24fef77e299,2026-12-30T00:46:03+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,167.607,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 1/3
+a8e8ff53a0e6,2026-12-30T00:46:34+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,30.973,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 1/3
+7eccb4417eaa,2026-12-30T00:46:34+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,295.023,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 1/3
+08d28876b64d,2026-12-30T00:51:09+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,67.75,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 1/3
+7228146d77eb,2026-12-30T00:53:03+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,113.306,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 1/3
+4db78304a97d,2026-12-30T00:53:25+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,21.999,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 1/3
+8c3be180edf0,2026-12-30T00:53:25+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,203.055,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 1/3
+6d9fe22c8e82,2026-12-30T00:57:48+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,62.741,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 2/3
+bc796c7e3e93,2026-12-30T00:59:41+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,112.701,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 2/3
+6f9d608bb389,2026-12-30T01:00:03+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,22.03,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 2/3
+0b7b8d15ce4f,2026-12-30T01:00:03+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,197.472,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 2/3
+9655375cdc5c,2026-12-30T01:03:18+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,71.269,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 2/3
+1c855b025c3b,2026-12-30T01:05:43+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,144.484,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 2/3
+11a39d544642,2026-12-30T01:06:08+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,24.803,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 2/3
+c39625d96faf,2026-12-30T01:06:08+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,240.556,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 2/3
+c344901da02b,2026-12-30T01:09:22+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,70.024,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 3/3
+d89b6c12bbc6,2026-12-30T01:12:07+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,165.747,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 3/3
+cc6a9dde00d2,2026-12-30T01:12:34+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,26.589,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 3/3
+89a7a03bc1cc,2026-12-30T01:12:34+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=sort,262.36,0.0,local_free,driver 14g; bench 20261229-193938 sort sort repeat 3/3
+cdd5a62dffcf,2026-12-30T01:15:46+00:00,p5,pipeline_bronze,98778816,98778816,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,67.672,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 3/3
+0144900f7c99,2026-12-30T01:18:07+00:00,p5,pipeline_silver,98778816,98778684,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,141.32,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 3/3
+815b2e8ec4de,2026-12-30T01:18:34+00:00,p5,pipeline_gold,98778636,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,27.027,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 3/3
+46a0da6fb56d,2026-12-30T01:18:34+00:00,p5,pipeline_total,98778816,1601780,L,mac-air-m5-24gb-on-battery,0,10,8,sort=no_sort,236.019,0.0,local_free,driver 14g; bench 20261229-193938 sort no_sort repeat 3/3

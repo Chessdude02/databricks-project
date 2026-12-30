@@ -1,7 +1,7 @@
 # Phase 6: Performance
 
-**Status: experiments are built and rehearsed on tiny made-up files; none has run on real data
-yet.** They need the Mac on power (D-17).
+**Status: experiment 1 of 4 has run (on battery, an exception to D-17 the owner approved for this
+run). Experiments 2 to 4 have not run.**
 
 ## Plan (D-30)
 All on Rung 2 (98,778,816 rows), in this order. A change that wins is switched on before the next.
@@ -50,9 +50,31 @@ Each runs 4 times per session; the first (cold) run is logged but not used.
 - The probe was a one-off script, not in the repo; experiment 1 measures the same thing again.
 
 ## Results
-not measured yet.
+
+### Experiment 1: no sort before partitioned writes
+Benchmark `20261229-193938`, 2026-12-29, config L, 3 runs each, none dropped. **Run on battery**:
+compare the two columns with each other, not with runs on power.
+
+| | With the sort (today) | No sort | Change (medians) |
+|---|---|---|---|
+| Total time | 262.360 s (240.556-295.023, 20.8%) noisy | 203.055 s (197.472-236.019, 19.0%) noisy | 22.6% less |
+| Bronze | 71.269 s (70.024-96.444, 37.1%) noisy | 67.672 s (62.741-67.750, 7.4%) | 5.0% less |
+| Silver | 165.747 s (144.484-167.607, 14.0%) | 113.306 s (112.701-141.320, 25.3%) noisy | 31.6% less |
+| Gold | 26.589 s (24.803-30.973, 23.2%) noisy | 22.030 s (21.999-27.027, 22.8%) noisy | 17.1% less |
+| Spill to disk | 6,804,627,476 bytes | 0 | gone |
+| Size of all layers | 5,936,451,461 bytes | 5,861,269,694 bytes | 1.3% less |
+| Files | 157 | 157 | same |
+| Values checked | all match | all match | |
+
+- **D-31 says adopt.** 22.6% faster, and the slowest run without the sort (236.019 s) beat the
+  fastest run with it (240.556 s). That gap is small, and both totals are noisy (spread above 15%).
+- The spill result does not depend on power: 0 bytes in all 3 runs.
+- With 14 GB the sort still spilled 6.8 GB, so more memory did not remove the spill.
+- Most of the time saved is in silver.
+- Memory use after the change was not measured beyond the probe above.
 
 ## Interview bullets
 - **Decision:** Write down the adoption rule before running anything, and let code apply it.
 - **Trade-off:** Small real gains are turned down, because this laptop's times vary by up to 15%.
-- **Result:** not measured yet.
+- **Result:** one Spark setting removed 6.8 GB of spill and cut the Rung 2 build from 262 s to 203 s
+  (medians of 3, on battery, both noisy).

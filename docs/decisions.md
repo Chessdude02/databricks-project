@@ -36,6 +36,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 | D-29 | 2026-12-29 | Decided | Pipeline runs as one plain Python command, no orchestration tool | D-16, D-20, D-24, D-28 |
 | D-30 | 2026-12-29 | Decided | Phase 6 plan: sort, codec, cores and memory, partitioning, in that order, on Rung 2 | D-07, D-17, D-18 |
 | D-31 | 2026-12-29 | Decided | Rule for adopting a performance change: 10% better, clear of noise, nothing else 10% worse | D-17, D-30 |
+| D-32 | 2026-12-29 | Proposed | Switch off the sort before partitioned writes (`MAX_CONCURRENT_WRITERS` = 8) | D-07, D-30, D-31 |
 
 ---
 
@@ -303,6 +304,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
   - 2026-12-29: owner reported 24 GB RAM, 1 TB disk (owner-reported, unverified). Planned Spark memory (`spark.driver.memory`; in local mode the driver does all the work): S 4g, M 8g, L 14g, leaving ~10 GB for macOS. Core counts per config wait for the P/E core numbers.
   - 2026-12-29: owner reported 4 performance + 6 efficiency cores, macOS 26.6 (owner-reported, unverified). Configs: S = `local[2]` + 4g, M = `local[4]` + 8g, L = `local[10]` + 14g. macOS decides which core type runs each thread; Spark cannot pin threads to performance cores, so M is "4 threads", not "the 4 fast cores". L adds 6 slower cores, so less than 2.5x over M is expected (expectation, not a result).
   - 2026-12-29: 10 threads with 4 GB ran out of memory in bronze on Rung 2 (sort before the partitioned write). Default `DRIVER_MEMORY` changed from 4g to 14g so the default run is config L. S (2 threads, 4g) is not affected as far as we know (not tested).
+  - 2026-12-29: owner approved an exception in chat: experiment 1 of Phase 6 ran on battery. Its rows are labelled `on-battery`.
 
 ## D-18: Local scale target: Rung 3 required, Rung 4 if the Mac allows
 - **Date / status:** 2026-12-29 / Decided (owner approved in chat 2026-12-29)
@@ -494,7 +496,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** Each result has one cause; sessions can run on different days.
 - **Trade-offs accepted:** Results may not hold exactly at Rung 3 or 4. Effects between settings can be missed.
 - **Expected effect:** Less spill, and a safer memory setting for Rung 3 and 4.
-- **Actual measured effect:** not measured yet.
+- **Actual measured effect:** 2026-12-29: experiment 1 done, spill 6,804,627,476 bytes to 0 (see D-32). Experiments 2 to 4 not measured yet.
 - **Evidence:** `scripts/bench_experiments.py`, `docs/06_performance.md`.
 - **Related decisions:** D-07, D-17, D-18.
 
@@ -508,6 +510,21 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** The rule is fixed before the runs and applied by code.
 - **Trade-offs accepted:** Small real gains are turned down.
 - **Expected effect:** Fewer changes, each one defensible.
-- **Actual measured effect:** not measured yet.
+- **Actual measured effect:** 2026-12-29: first use, experiment 1: adopt (22.6% faster, ranges do not overlap).
 - **Evidence:** `judge()` in `scripts/bench_experiments.py`, `tests/test_experiments.py`.
 - **Related decisions:** D-17, D-30.
+
+## D-32: Switch off the sort before partitioned writes
+- **Date / status:** 2026-12-29 / Proposed (measured; needs owner approval before the default changes)
+- **Context:** Spark sorts rows by partition before a partitioned write. That sort spilled 6.8 GB on Rung 2 and is where bronze ran out of memory with 4 GB. Each bronze file is a single month, so there the sort does nothing useful.
+- **Options considered:**
+  - Keep the sort: not chosen, slower in experiment 1 and the known crash point.
+  - More memory: not chosen, it still spilled 6.8 GB with 14 GB.
+  - Write without partitions: not chosen here, loses month replacement (D-20, D-24); experiment 4 measures it.
+- **Decision:** Default `MAX_CONCURRENT_WRITERS` = 8 (`spark.sql.maxConcurrentOutputFileWriters`): a task may keep 8 partition files open instead of sorting.
+- **Factors:** Passes D-31; no spill; same number of files; all values match.
+- **Trade-offs accepted:** Each open file needs memory. A task that meets more than 8 partitions falls back to sorting. Spark marks this as an internal setting (unverified), so a new version may change it.
+- **Expected effect:** Faster builds without spill, also at Rung 3 and 4.
+- **Actual measured effect:** 2026-12-29, Rung 2, medians of 3 on battery: 262.360 s to 203.055 s (22.6% less), both noisy; spill 6,804,627,476 bytes to 0.
+- **Evidence:** benchmark `20261229-193938` in results.csv and experiments.csv; `docs/06_performance.md`.
+- **Related decisions:** D-07, D-30, D-31.

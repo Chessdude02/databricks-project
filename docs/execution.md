@@ -32,7 +32,7 @@ All commands run from the repo root with the venv active.
 | Compare silver with bronze, column by column | `python scripts/verify_silver.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Full pipeline (bronze, silver, gold) | `python -m src.orchestration.run_pipeline [--notes "..."]` | n/a | built, run 2026-12-29 (nothing new to load) |
-| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | built, **not run on real data yet** |
+| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | built; `sort` run 2026-12-29, the others not yet |
 | Time the fixed queries on one trips table | `python scripts/bench_queries.py --trips lake/silver/trips` | n/a | built, **not run on real data yet** |
 | Benchmark: full build vs one new month | `caffeinate -i python scripts/bench_incremental.py` (Mac on power) | n/a | built, run 2026-12-29 (Rung 2) |
 
@@ -715,5 +715,22 @@ New gold table:
 - **Problems and fixes:** none.
 - **Open items:** no experiment has run on real data; the Mac is on battery.
 - **Next actions:**
-  - [ ] Owner: plug the Mac in; then experiment 1 (`sort`)
-  - [ ] Experiments 2, 3, 4, each after the winner of the one before is switched on
+  - [x] Experiment 1 (`sort`) (step 6.2; run on battery, approved by the owner)
+  - [ ] Experiments 2, 3, 4, each after the winner of the one before is switched on (carried to step 6.2)
+
+### Step 6.2: Experiment 1, sort before partitioned writes (2026-12-29)
+- **Built:** no code. Ran `python scripts/bench_experiments.py sort --allow-battery` after the owner
+  asked in chat to run without charging (exception to D-17). D-32 written as Proposed.
+- **Files:** `benchmarks/results.csv`, `benchmarks/experiments.csv` (new), `docs/06_performance.md`,
+  `docs/decisions.md`, `docs/execution.md`, `README.md`.
+- **Commit:** "Phase 6 (part 2): sort experiment on Rung 2" (see `git log`).
+- **Key numbers (real runs, owner's Mac, on battery from 59% to 36%, medians of 3):**
+  - Total 262.360 s with the sort, 203.055 s without (22.6% less); both noisy.
+  - Spill 6,804,627,476 bytes with the sort, 0 without, in every run.
+  - All values match raw, bronze and silver in both setups.
+- **Problems and fixes:** no charger was connected; run on battery instead.
+- **Open items:** the default is unchanged until the owner decides on D-32.
+- **Next actions:**
+  - [ ] Owner: approve or reject D-32
+  - [ ] Experiment 2 (`codec`), with the D-32 default if approved; Mac on power
+  - [ ] Experiments 3 (`cores`) and 4 (`partition`)
