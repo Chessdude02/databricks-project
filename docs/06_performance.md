@@ -1,8 +1,8 @@
 # Phase 6: Performance
 
-**Status: experiments 1 to 3 of 4 have run. No sort is now the default (D-32); Snappy stays.
-None ran under full D-17 conditions: 1 was on battery and 3 had Brave open (both approved by the
-owner), 2 had Safari open. Experiment 4 has not run.**
+**Status: all 4 experiments have run. No sort is now the default (D-32); Snappy and monthly
+partitions stay. None ran under full D-17 conditions: 1 was on battery and 3 had Brave open (both
+approved by the owner), 2 had Safari open, 4 had Brave open and macOS analysing photos.**
 
 ## Plan (D-30)
 All on Rung 2 (98,778,816 rows), in this order. A change that wins is switched on before the next.
@@ -132,8 +132,40 @@ failed. A comparison only: no setting changes.
   "video" lock from 18:13 to 18:32, during the last three runs. macOS photo analysis used
   up to about 1.5 cores between 17:40 and 18:12. The slowdown started before both.
 
+### Experiment 4: silver partitions
+Benchmark `20261230-183515`, 2026-12-30, config L, on power, no sort, Snappy, 3 runs each, none
+dropped. Each run copies the same silver `trips` table (98,778,684 rows) into a layout, then times
+the queries. "By month" and "by day" also partition by dataset.
+
+| | By month (today) | No partitions | By day |
+|---|---|---|---|
+| Four queries, sum | 2.535 s (2.289-2.644, 14.0%) | 3.279 s (3.058-3.399, 10.4%) | 3.338 s (3.029-3.548, 15.5%) noisy |
+| Change | | 29.3% more | 31.7% more |
+| `one_day` | 0.255 s | 0.291 s | 0.267 s |
+| `one_month` | 0.567 s | 0.743 s | 0.802 s |
+| `one_zone` | 0.493 s | 0.496 s | 0.557 s |
+| `full_scan` | 1.214 s | 1.752 s | 1.718 s |
+| Write time | 67.142 s | 62.059 s (noisy) | 75.388 s |
+| Files | 50 | 36 | 399 |
+| Size | 3,010,203,774 bytes | 3,083,186,200 bytes | 2,618,932,641 bytes |
+| Spill to disk | 0 | 0 | 0 |
+
+- **D-31 says keep monthly partitions.** The slowest monthly run (2.644 s) beat the fastest run of
+  both others (3.058 s and 3.029 s).
+- **By day** is 13.0% smaller, but has 8 times the files, writes 12.3% slower, and was not faster
+  even for the one-day query.
+- **No partitions** writes 7.6% faster, and would also lose month replacement (D-20, D-24).
+- **Why the full scan is slower** without monthly partitions was not checked.
+- **Limits:** single queries take 0.2 to 1.8 s and their single times are noisy; the sums are
+  steadier. Layouts were checked by row count only, not value by value. At Rung 3 and 4 the result
+  may differ.
+- **Conditions:** the untimed build ran first, so the first timed run was not on a rested Mac. Brave
+  was open, playing until 18:36, before the timed runs; it used about 10% of one core at 18:45.
+  macOS photo analysis ran from 18:42 to 19:09 and used 5 cores in one check during a pause.
+
 ## Interview bullets
 - **Decision:** Write down the adoption rule before running anything, and let code apply it.
 - **Trade-off:** Small real gains are turned down, because this laptop's times vary by up to 15%.
 - **Result:** one Spark setting removed 6.8 GB of spill and cut the Rung 2 build from 262 s to 203 s
-  (medians of 3, on battery, both noisy).
+  (medians of 3, on battery, both noisy). ZSTD, daily partitions and no partitions were measured and
+  turned down.

@@ -140,7 +140,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** One TLC file = one month, so a new file maps to one partition; ~120 partitions in total.
 - **Trade-offs accepted:** Day-level filters scan a whole month (mitigated later with ZORDER/clustering).
 - **Expected effect:** Fewer, larger files; simple incremental boundaries.
-- **Actual measured effect:** not measured yet (Phase 6 compares no partition vs `year_month` vs `pickup_date`).
+- **Actual measured effect:** 2026-12-30, silver on Rung 2, medians of 3, four queries in total: by month 2.535 s, no partitions 3.279 s, by day 3.338 s. Files: 50, 36, 399. Monthly stays (benchmark `20261230-183515`, `docs/06_performance.md`).
 - **Evidence:** not measured yet.
 - **Related decisions:** D-02.
 
@@ -496,7 +496,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** Each result has one cause; sessions can run on different days.
 - **Trade-offs accepted:** Results may not hold exactly at Rung 3 or 4. Effects between settings can be missed.
 - **Expected effect:** Less spill, and a safer memory setting for Rung 3 and 4.
-- **Actual measured effect:** 2026-12-29: experiment 1 done, spill 6,804,627,476 bytes to 0 (see D-32). Experiments 2 to 4 not measured yet. 2026-12-30: experiment 2 done, Snappy stays (benchmark `20261230-150109`; Safari was open, so D-17 was not fully met). Experiments 3 and 4 not measured yet. 2026-12-30: experiment 3 done (benchmark `20261230-165806`, numbers in D-17): without the sort, 4 GB is as fast as 14 GB on Rung 2. Experiment 4 not measured yet.
+- **Actual measured effect:** 2026-12-29: experiment 1 done, spill 6,804,627,476 bytes to 0 (see D-32). Experiments 2 to 4 not measured yet. 2026-12-30: experiment 2 done, Snappy stays (benchmark `20261230-150109`; Safari was open, so D-17 was not fully met). Experiments 3 and 4 not measured yet. 2026-12-30: experiment 3 done (benchmark `20261230-165806`, numbers in D-17): without the sort, 4 GB is as fast as 14 GB on Rung 2. Experiment 4 not measured yet. 2026-12-30: experiment 4 done, monthly partitions stay (numbers in D-07). All four are done.
 - **Evidence:** `scripts/bench_experiments.py`, `docs/06_performance.md`.
 - **Related decisions:** D-07, D-17, D-18.
 
@@ -510,7 +510,7 @@ for approval. Old entries are never deleted; replaced ones are marked `Supersede
 - **Factors:** The rule is fixed before the runs and applied by code.
 - **Trade-offs accepted:** Small real gains are turned down.
 - **Expected effect:** Fewer changes, each one defensible.
-- **Actual measured effect:** 2026-12-29: first use, experiment 1: adopt (22.6% faster, ranges do not overlap). 2026-12-30: experiment 2: keep Snappy (ZSTD is 18.8% smaller, but the queries take 15.3% longer).
+- **Actual measured effect:** 2026-12-29: first use, experiment 1: adopt (22.6% faster, ranges do not overlap). 2026-12-30: experiment 2: keep Snappy (ZSTD is 18.8% smaller, but the queries take 15.3% longer). 2026-12-30: experiment 4: keep monthly partitions (both others make the queries slower).
 - **Evidence:** `judge()` in `scripts/bench_experiments.py`, `tests/test_experiments.py`.
 - **Related decisions:** D-17, D-30.
 

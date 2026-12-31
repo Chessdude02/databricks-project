@@ -32,8 +32,8 @@ All commands run from the repo root with the venv active.
 | Compare silver with bronze, column by column | `python scripts/verify_silver.py` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Compare bronze with raw, column by column | `python scripts/verify_bronze.py [--datasets yellow fhvhv green]` | n/a | built, run 2026-12-29 (Rungs 1 and 2) |
 | Full pipeline (bronze, silver, gold) | `python -m src.orchestration.run_pipeline [--notes "..."]` | n/a | built, run 2026-12-29 (nothing new to load) |
-| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | `sort` run 2026-12-29, `codec` and `cores` 2026-12-30, `partition` not yet |
-| Time the fixed queries on one trips table | `python scripts/bench_queries.py --trips lake/silver/trips` | n/a | built, **not run on real data yet** |
+| Phase 6 experiments | `caffeinate -i python scripts/bench_experiments.py sort` (or `codec`, `cores`, `partition`; `--report <bench id>`) (Mac on power) | n/a | `sort` run 2026-12-29, `codec`, `cores` and `partition` 2026-12-30 |
+| Time the fixed queries on one trips table | `python scripts/bench_queries.py --trips lake/silver/trips` | n/a | built, run 2026-12-30 (inside experiments 2 and 4) |
 | Benchmark: full build vs one new month | `caffeinate -i python scripts/bench_incremental.py` (Mac on power) | n/a | built, run 2026-12-29 (Rung 2) |
 
 Without `--page-file`, `tlc_inventory.py` fetches the TLC page itself; that currently fails
@@ -775,5 +775,21 @@ New gold table:
 - **Problems and fixes:** none in the run. The first run of the session was much faster than later ones.
 - **Open items:** cause of that slowdown not proven.
 - **Next actions:**
-  - [ ] Experiment 4 (`partition`); Mac on power, other apps closed
-  - [ ] Close Phase 6: tests, call graph, docs check
+  - [x] Experiment 4 (`partition`) (step 6.6; Brave open)
+  - [x] Close Phase 6: tests, call graph, docs check (step 6.6)
+
+### Step 6.6: Experiment 4, silver partitions; Phase 6 closed (2026-12-30)
+- **Built:** no code. Ran `caffeinate -i python scripts/bench_experiments.py partition`.
+- **Files:** `benchmarks/results.csv`, `benchmarks/experiments.csv`, `docs/06_performance.md`,
+  `docs/decisions.md`, `docs/execution.md`, `README.md`.
+- **Commit:** "Phase 6 (part 6): partition experiment, phase closed" (see `git log`).
+- **Key numbers (real runs, owner's Mac, on power, medians of 3):**
+  - Four queries in total: by month 2.535 s, no partitions 3.279 s, by day 3.338 s (noisy).
+  - Files 50, 36, 399. No spill. D-31 result: keep monthly partitions, so nothing changes.
+  - 49 tests pass; `ruff` clean; call graph 25 files, 99 functions, 153 edges.
+- **Problems and fixes:** none in the run. Brave was open and macOS analysed photos during the runs.
+- **Open items:** cause of the slowdown after the first run of a session not proven; peak memory of a
+  full build without the sort not measured; none of this is tested on Rung 3 or 4.
+- **Next actions:**
+  - [ ] Owner: go / no-go for Rung 3 (D-18)
+  - [ ] Owner: go / no-go for the next phase
